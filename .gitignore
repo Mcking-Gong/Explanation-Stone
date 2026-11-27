@@ -7,6 +7,10 @@ tools/gradle-8.12/
 tools/gradle-*.zip
 tools/ffmpeg/
 
+# local artifacts
+release/
+screenshots/renders/
+
 # logs
 *.log
 client-log*.txt
@@ -18,3 +22,8 @@ build-log*.txt
 
 # Blockbench working file
 *.bbmodel
+
+# local compile-verification cache (tools/javac_dir.py)
+.mcp-libs/
+build/patch/
+
