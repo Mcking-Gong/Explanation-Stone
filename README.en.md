@@ -12,6 +12,7 @@ A NeoForge 1.21.1 mod: a stone that plays music, a USB drive that stores playlis
 
 - **Explanation Stone**: a music-playing stone, crafted from a note block, cobblestone and redstone dust
 - **USB Drive**: crafted from an iron ingot + redstone dust; right-click air to edit the playlist (select, reorder, play mode, right-click/redstone mode), right-click the stone to insert it; drop `.ogg` files into `config/explainationstone/music/`
+- **Praise Bell**: wall-mounted speaker with the same features as the Explanation Stone; crafted from iron ingots, a note block and redstone dust
 - **Raw Stone Armor**: crafted from cobblestone
 
 
@@ -27,7 +28,7 @@ A NeoForge 1.21.1 mod: a stone that plays music, a USB drive that stores playlis
 ## Build
 
 ```bash
-gradlew build      # output: build/libs/explainationstone-0.1.0.jar
+gradlew build      # output: build/libs/explainationstone-0.2.0.jar
 gradlew runClient  # dev client
 ```
 

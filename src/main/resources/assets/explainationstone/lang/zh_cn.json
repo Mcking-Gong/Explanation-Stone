@@ -22,5 +22,6 @@
   "screen.explainationstone.usb.mode.action.toggle_play": "切换播放",
   "screen.explainationstone.usb.mode.action.next": "切歌",
   "screen.explainationstone.usb.mode.action.disabled": "禁用",
-  "screen.explainationstone.usb.range": "距离：%s"
+  "screen.explainationstone.usb.range": "距离：%s",
+  "block.explainationstone.songmei_bell": "颂美铃"
 }

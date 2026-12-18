@@ -84,9 +84,26 @@ public final class StoneSpeaker {
                     () -> new net.minecraft.world.item.BlockItem(STONE_SPEAKER.get(),
                             new net.minecraft.world.item.Item.Properties()));
 
+    // 颂美铃：壁挂式音箱，功能和讲解石一样
+    public static final DeferredBlock<SpeakerBlock> SONGMEI_BELL = BLOCKS.register(
+            "songmei_bell",
+            () -> new SpeakerBlock(BlockBehaviour.Properties.of()
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion(),
+                    SpeakerBlock.SONGMEI_SHAPE_NORTH, SpeakerBlock.SONGMEI_SHAPE_EAST,
+                    SpeakerBlock.SONGMEI_SHAPE_SOUTH, SpeakerBlock.SONGMEI_SHAPE_WEST)
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> SONGMEI_BELL_ITEM =
+            ITEMS.register("songmei_bell",
+                    () -> new net.minecraft.world.item.BlockItem(SONGMEI_BELL.get(),
+                            new net.minecraft.world.item.Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpeakerBlockEntity>> SPEAKER_BE =
             BLOCK_ENTITIES.register("stone_speaker",
-                    () -> BlockEntityType.Builder.of(SpeakerBlockEntity::new, STONE_SPEAKER.get())
+                    () -> BlockEntityType.Builder.of(SpeakerBlockEntity::new,
+                            STONE_SPEAKER.get(), SONGMEI_BELL.get())
                             .build(null));
 
     // U 盘
@@ -150,6 +167,7 @@ public final class StoneSpeaker {
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(STONE_SPEAKER_ITEM.get());
+            event.accept(SONGMEI_BELL_ITEM.get());
             event.accept(USB_DRIVE.get());
         }
     }
@@ -211,8 +229,35 @@ public final class StoneSpeaker {
                 4.0 / 16.0, 0.0, 3.0 / 16.0,
                 13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
 
+        public static final VoxelShape SONGMEI_SHAPE_NORTH = Shapes.box(
+                2.9 / 16.0, 0.0, 3.5 / 16.0,
+                13.1 / 16.0, 12.5 / 16.0, 11.12 / 16.0);
+        public static final VoxelShape SONGMEI_SHAPE_EAST = Shapes.box(
+                4.88 / 16.0, 0.0, 2.9 / 16.0,
+                12.5 / 16.0, 12.5 / 16.0, 13.1 / 16.0);
+        public static final VoxelShape SONGMEI_SHAPE_SOUTH = Shapes.box(
+                2.9 / 16.0, 0.0, 4.88 / 16.0,
+                13.1 / 16.0, 12.5 / 16.0, 12.5 / 16.0);
+        public static final VoxelShape SONGMEI_SHAPE_WEST = Shapes.box(
+                3.5 / 16.0, 0.0, 2.9 / 16.0,
+                11.12 / 16.0, 12.5 / 16.0, 13.1 / 16.0);
+
+        private final VoxelShape shapeNorth;
+        private final VoxelShape shapeEast;
+        private final VoxelShape shapeSouth;
+        private final VoxelShape shapeWest;
+
         public SpeakerBlock(Properties properties) {
+            this(properties, SHAPE_NORTH, SHAPE_EAST, SHAPE_SOUTH, SHAPE_WEST);
+        }
+
+        public SpeakerBlock(Properties properties, VoxelShape north, VoxelShape east,
+                            VoxelShape south, VoxelShape west) {
             super(properties);
+            this.shapeNorth = north;
+            this.shapeEast = east;
+            this.shapeSouth = south;
+            this.shapeWest = west;
             this.registerDefaultState(this.stateDefinition.any()
                     .setValue(FACING, Direction.NORTH)
                     .setValue(POWERED, Boolean.FALSE));
@@ -242,10 +287,10 @@ public final class StoneSpeaker {
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             return switch (state.getValue(FACING)) {
-                case EAST -> SHAPE_EAST;
-                case SOUTH -> SHAPE_SOUTH;
-                case WEST -> SHAPE_WEST;
-                default -> SHAPE_NORTH;
+                case EAST -> this.shapeEast;
+                case SOUTH -> this.shapeSouth;
+                case WEST -> this.shapeWest;
+                default -> this.shapeNorth;
             };
         }
 
