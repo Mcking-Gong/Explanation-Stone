@@ -230,17 +230,17 @@ public final class StoneSpeaker {
                 13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
 
         public static final VoxelShape SONGMEI_SHAPE_NORTH = Shapes.box(
-                2.9 / 16.0, 0.0, 3.5 / 16.0,
-                13.1 / 16.0, 12.5 / 16.0, 11.12 / 16.0);
+                2.9 / 16.0, 0.0, 3.468 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 11.12 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_EAST = Shapes.box(
                 4.88 / 16.0, 0.0, 2.9 / 16.0,
-                12.5 / 16.0, 12.5 / 16.0, 13.1 / 16.0);
+                12.532 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_SOUTH = Shapes.box(
                 2.9 / 16.0, 0.0, 4.88 / 16.0,
-                13.1 / 16.0, 12.5 / 16.0, 12.5 / 16.0);
+                13.1 / 16.0, 12.55 / 16.0, 12.532 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_WEST = Shapes.box(
-                3.5 / 16.0, 0.0, 2.9 / 16.0,
-                11.12 / 16.0, 12.5 / 16.0, 13.1 / 16.0);
+                3.468 / 16.0, 0.0, 2.9 / 16.0,
+                11.12 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         private final VoxelShape shapeNorth;
         private final VoxelShape shapeEast;
