@@ -6,6 +6,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,11 +25,28 @@ public class SpeakerBlockEntity extends BlockEntity {
     private boolean hasUsb = false;
     private String owner = "";
     private String ownerName = "";
+    private int autoNumber = 0;
     private boolean playing = false;
     private boolean paused = false;
 
     public SpeakerBlockEntity(BlockPos pos, BlockState state) {
         super(StoneSpeaker.SPEAKER_BE.get(), pos, state);
+    }
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        // 旧版本方块的编号是历史编号，进入世界时登记进编号池，避免新方块撞号
+        if (level instanceof ServerLevel serverLevel && this.autoNumber == 0) {
+            try {
+                int legacy = Integer.parseInt(this.customName.trim());
+                if (legacy > 0) {
+                    this.autoNumber = legacy;
+                    SpeakerNumberData.get(serverLevel).markUsed(legacy);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
     }
 
     public List<String> getTracks() {
@@ -85,6 +104,15 @@ public class SpeakerBlockEntity extends BlockEntity {
 
     public void setOwnerName(String ownerName) {
         this.ownerName = ownerName == null ? "" : ownerName;
+        this.setChanged();
+    }
+
+    public int getAutoNumber() {
+        return autoNumber;
+    }
+
+    public void setAutoNumber(int autoNumber) {
+        this.autoNumber = autoNumber;
         this.setChanged();
     }
 
@@ -167,6 +195,7 @@ public class SpeakerBlockEntity extends BlockEntity {
         tag.putBoolean("HasUsb", this.hasUsb);
         tag.putString("Owner", this.owner);
         tag.putString("OwnerName", this.ownerName);
+        tag.putInt("AutoNumber", this.autoNumber);
         tag.putBoolean("GuiV2", true);
     }
 
@@ -195,6 +224,7 @@ public class SpeakerBlockEntity extends BlockEntity {
             this.hasUsb = tag.getBoolean("HasUsb");
             this.owner = tag.getString("Owner");
             this.ownerName = tag.getString("OwnerName");
+            this.autoNumber = tag.getInt("AutoNumber");
         } else {
             // 旧版本数据迁移：右键改为打开界面
             this.actionMode = "open_gui";
@@ -205,6 +235,7 @@ public class SpeakerBlockEntity extends BlockEntity {
             this.hasUsb = false;
             this.owner = "";
             this.ownerName = "";
+            this.autoNumber = 0;
         }
     }
 }

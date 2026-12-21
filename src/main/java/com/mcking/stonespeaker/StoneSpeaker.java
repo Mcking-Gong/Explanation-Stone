@@ -350,6 +350,10 @@ public final class StoneSpeaker {
                     SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
                 }
                 case "transport" -> {
+                    if (!speaker.hasUsb() || !speaker.hasTracks()) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                        return;
+                    }
                     SpeakerBlock.syncState(player.level(), pos, speaker);
                     switch (payload.value()) {
                         case "prev" -> {
@@ -489,8 +493,10 @@ public final class StoneSpeaker {
                     && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setOwner(player.getUUID().toString());
                 speaker.setOwnerName(player.getName().getString());
-                if (speaker.getCustomName().isEmpty() && level instanceof ServerLevel serverLevel) {
-                    speaker.setCustomName(String.valueOf(SpeakerNumberData.get(serverLevel).nextNumber()));
+                if (level instanceof ServerLevel serverLevel) {
+                    int number = SpeakerNumberData.get(serverLevel).claimNumber();
+                    speaker.setAutoNumber(number);
+                    speaker.setCustomName(String.valueOf(number));
                 }
             }
         }
@@ -557,6 +563,10 @@ public final class StoneSpeaker {
         protected void onRemove(BlockState state, Level level, BlockPos pos,
                                 BlockState newState, boolean movedByPiston) {
             if (!level.isClientSide && !state.is(newState.getBlock())) {
+                if (level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker
+                        && speaker.getAutoNumber() > 0 && level instanceof ServerLevel serverLevel) {
+                    SpeakerNumberData.get(serverLevel).release(speaker.getAutoNumber());
+                }
                 SpeakerBlock.broadcastStop(level, pos);
             }
             super.onRemove(state, level, pos, newState, movedByPiston);
@@ -564,6 +574,10 @@ public final class StoneSpeaker {
 
         /** 按模式执行一次动作（右键 / 红石共用）。 */
         public static void executeMode(Level level, BlockPos pos, SpeakerBlockEntity speaker, String mode) {
+            // 没有插入 U 盘或 U 盘中没有任何歌曲时，不响应右键/红石播放
+            if (!speaker.hasUsb() || !speaker.hasTracks()) {
+                return;
+            }
             syncState(level, pos, speaker);
             switch (mode) {
                 case "disabled" -> {
@@ -596,7 +610,7 @@ public final class StoneSpeaker {
         }
 
         public static void syncState(Level level, BlockPos pos, SpeakerBlockEntity speaker) {
-            List<String> tracks = speaker.hasTracks() ? speaker.getTracks() : List.of(DEFAULT_TRACK);
+            List<String> tracks = speaker.hasUsb() && speaker.hasTracks() ? speaker.getTracks() : List.of();
             PlaylistSyncPayload payload = new PlaylistSyncPayload(pos.immutable(),
                     String.join("\n", tracks), speaker.getPlayMode(), speaker.getRange(),
                     speaker.hasParticles());
@@ -666,7 +680,10 @@ public final class StoneSpeaker {
         protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
             Direction facing = state.getValue(FACING);
             BlockPos support = pos.relative(facing.getOpposite());
-            return level.getBlockState(support).isFaceSturdy(level, support, facing);
+            BlockState supportState = level.getBlockState(support);
+            return supportState.isFaceSturdy(level, support, facing)
+                    || supportState.isFaceSturdy(level, support, facing.getOpposite())
+                    || supportState.isSolidRender(level, support);
         }
 
         @Override
