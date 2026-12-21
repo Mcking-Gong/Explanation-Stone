@@ -132,7 +132,7 @@ public class SpeakerScreen extends Screen {
         this.addRenderableWidget(this.usbNameBox);
 
         this.ejectBtn = Button.builder(Component.translatable("screen.explainationstone.usb.eject"), b -> {
-            if (this.hasUsb && !this.locked) {
+            if (this.hasUsb) {
                 sendAction("eject", "");
             }
         }).bounds(px + 130, py + 80, 48, 16).build();
@@ -201,6 +201,10 @@ public class SpeakerScreen extends Screen {
         this.actionBtn.active = true;
         this.playModeBtn.active = true;
         this.ejectBtn.active = this.hasUsb;
+        boolean hasTracks = this.hasUsb && !this.playlist.isEmpty();
+        this.prevBtn.active = hasTracks;
+        this.pauseBtn.active = hasTracks;
+        this.nextBtn.active = hasTracks;
         if (this.particleToggle != null) {
             this.particleToggle.active = true;
         }
@@ -419,11 +423,12 @@ public class SpeakerScreen extends Screen {
                 px + 194, py + 39, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.play_mode"),
                 px + 194, py + 91, COLOR_TEXT, false);
-        // 播放/暂停按钮图标：播放时显示两条竖线，否则显示三角形
-        boolean showPause = ClientPlayback.isPlayingAt(this.pos) && !ClientPlayback.isPausedAt(this.pos);
+        // 播放/暂停按钮图标：播放时显示两条竖线，否则显示白色三角形；无歌曲时按钮变灰
+        boolean hasTracks = this.hasUsb && !this.playlist.isEmpty();
+        boolean showPause = hasTracks && ClientPlayback.isPlayingAt(this.pos) && !ClientPlayback.isPausedAt(this.pos);
         int cx = px + 251;
         int cy = py + 126;
-        int icon = 0xFF202020;
+        int icon = hasTracks ? 0xFFFFFFFF : 0xFF8C8C8C;
         if (showPause) {
             graphics.fill(cx - 4, cy - 5, cx - 1, cy + 5, icon);
             graphics.fill(cx + 1, cy - 5, cx + 4, cy + 5, icon);

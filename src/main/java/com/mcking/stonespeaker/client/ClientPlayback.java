@@ -430,6 +430,14 @@ public final class ClientPlayback {
             this.instance = null;
             if (current != null) {
                 current.markStopped();
+                // Sable 包装后的声音无法通过 SoundManager.stop(instance) 直接找到，这里按通道强制停止
+                ChannelAccess.ChannelHandle handle = findHandle(current);
+                if (handle != null) {
+                    try {
+                        handle.execute(Channel::stop);
+                    } catch (Throwable ignored) {
+                    }
+                }
                 try {
                     Minecraft.getInstance().getSoundManager().stop(current);
                 } catch (Throwable ignored) {
