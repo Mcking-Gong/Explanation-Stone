@@ -215,10 +215,20 @@ public final class StoneSpeaker {
                 return;
             }
             List<String> tracks = parseList(payload.tracks());
+            String name = payload.name() == null ? "" : payload.name().trim();
+            if (name.length() > 32) {
+                name = name.substring(0, 32);
+            }
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof UsbDriveItem) {
                     ModComponents.setPlaylist(stack, tracks);
+                    if (name.isEmpty()) {
+                        stack.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+                    } else {
+                        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                                Component.literal(name));
+                    }
                     break;
                 }
             }
@@ -258,6 +268,13 @@ public final class StoneSpeaker {
             }
             switch (payload.action()) {
                 case "request" -> SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                case "right_click" -> {
+                    if ("open_gui".equals(speaker.getActionMode())) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, true);
+                    } else {
+                        SpeakerBlock.executeMode(player.level(), pos, speaker, speaker.getActionMode());
+                    }
+                }
                 case "apply" -> {
                     String[] parts = payload.value().split("\n", -1);
                     if (parts.length >= 7) {
@@ -278,8 +295,15 @@ public final class StoneSpeaker {
                         boolean particles = Boolean.parseBoolean(parts[6]);
                         speaker.applyGuiSettings(name, playMode, actionMode, redstoneMode, range,
                                 locked, particles);
+                        if (parts.length >= 8 && speaker.hasUsb()) {
+                            String usbName = parts[7].trim();
+                            if (usbName.length() > 32) {
+                                usbName = usbName.substring(0, 32);
+                            }
+                            speaker.setUsbName(usbName);
+                        }
                         SpeakerBlock.syncState(player.level(), pos, speaker);
-                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                        SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
                     }
                 }
                 case "eject" -> {
@@ -300,7 +324,7 @@ public final class StoneSpeaker {
                     speaker.setPlaying(false);
                     SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.STOP);
                     SpeakerBlock.syncState(player.level(), pos, speaker);
-                    SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                    SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
                 }
                 case "playlist" -> {
                     if (speaker.isLocked()) {
@@ -309,7 +333,7 @@ public final class StoneSpeaker {
                     }
                     speaker.setTracks(parseList(payload.value()));
                     SpeakerBlock.syncState(player.level(), pos, speaker);
-                    SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                    SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
                 }
                 case "transport" -> {
                     SpeakerBlock.syncState(player.level(), pos, speaker);
@@ -350,41 +374,41 @@ public final class StoneSpeaker {
 
         private static final VoxelShape SHAPE_NORTH = Shapes.box(
                 3.0 / 16.0, 0.0, 4.0 / 16.0,
-                13.0 / 16.0, 12.0 / 16.0, 13.55 / 16.0);
+                13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
         private static final VoxelShape SHAPE_EAST = Shapes.box(
-                2.45 / 16.0, 0.0, 3.0 / 16.0,
+                3.0 / 16.0, 0.0, 3.0 / 16.0,
                 12.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
         private static final VoxelShape SHAPE_SOUTH = Shapes.box(
-                3.0 / 16.0, 0.0, 2.45 / 16.0,
+                3.0 / 16.0, 0.0, 3.0 / 16.0,
                 13.0 / 16.0, 12.0 / 16.0, 12.0 / 16.0);
         private static final VoxelShape SHAPE_WEST = Shapes.box(
                 4.0 / 16.0, 0.0, 3.0 / 16.0,
-                13.55 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
+                13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
 
         public static final VoxelShape SONGMEI_SHAPE_NORTH = Shapes.box(
-                2.9 / 16.0, 0.0, 3.44 / 16.0,
-                13.1 / 16.0, 12.55 / 16.0, 11.32 / 16.0);
+                2.9 / 16.0, 0.0, 3.468 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 11.12 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_EAST = Shapes.box(
-                4.68 / 16.0, 0.0, 2.9 / 16.0,
-                12.56 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                4.88 / 16.0, 0.0, 2.9 / 16.0,
+                12.532 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_SOUTH = Shapes.box(
-                2.9 / 16.0, 0.0, 4.68 / 16.0,
-                13.1 / 16.0, 12.55 / 16.0, 12.56 / 16.0);
+                2.9 / 16.0, 0.0, 4.88 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 12.532 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_WEST = Shapes.box(
-                3.44 / 16.0, 0.0, 2.9 / 16.0,
-                11.32 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                3.468 / 16.0, 0.0, 2.9 / 16.0,
+                11.12 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         public static final VoxelShape SONGMEI_WALL_SHAPE_NORTH = Shapes.box(
-                2.9 / 16.0, 0.0, 8.12 / 16.0,
+                2.9 / 16.0, 0.0, 8.32 / 16.0,
                 13.1 / 16.0, 12.55 / 16.0, 16.0 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_EAST = Shapes.box(
                 0.0, 0.0, 2.9 / 16.0,
-                7.88 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                7.68 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_SOUTH = Shapes.box(
                 2.9 / 16.0, 0.0, 0.0,
-                13.1 / 16.0, 12.55 / 16.0, 7.88 / 16.0);
+                13.1 / 16.0, 12.55 / 16.0, 7.68 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_WEST = Shapes.box(
-                8.12 / 16.0, 0.0, 2.9 / 16.0,
+                8.32 / 16.0, 0.0, 2.9 / 16.0,
                 16.0 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         private final VoxelShape shapeNorth;
@@ -461,9 +485,7 @@ public final class StoneSpeaker {
                     }
                     SpeakerBlock.sendCommand(level, pos, PlaylistCommandPayload.STOP);
                     SpeakerBlock.syncState(level, pos, speaker);
-                    if (player instanceof ServerPlayer serverPlayer) {
-                        SpeakerBlock.sendGuiState(serverPlayer, pos, speaker, false);
-                    }
+                    SpeakerBlock.broadcastGuiState(level, pos, speaker);
                 }
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
             }
@@ -474,15 +496,8 @@ public final class StoneSpeaker {
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                   Player player, BlockHitResult hitResult) {
-            if (!level.isClientSide && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
-                boolean openGui = "open_gui".equals(speaker.getActionMode()) || player.isCrouching();
-                if (openGui) {
-                    if (player instanceof ServerPlayer serverPlayer) {
-                        SpeakerBlock.sendGuiState(serverPlayer, pos, speaker, true);
-                    }
-                } else {
-                    SpeakerBlock.executeMode(level, pos, speaker, speaker.getActionMode());
-                }
+            if (level.isClientSide) {
+                ClientHooks.handleSpeakerRightClick(pos, player);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -559,12 +574,25 @@ public final class StoneSpeaker {
         }
 
         public static void sendGuiState(ServerPlayer player, BlockPos pos, SpeakerBlockEntity speaker, boolean open) {
+            PacketDistributor.sendToPlayer(player, buildGuiState(pos, speaker, open));
+        }
+
+        private static SpeakerGuiStatePayload buildGuiState(BlockPos pos, SpeakerBlockEntity speaker, boolean open) {
             String titleKey = speaker.getBlockState().getBlock().getDescriptionId();
-            SpeakerGuiStatePayload payload = new SpeakerGuiStatePayload(pos.immutable(), titleKey,
+            return new SpeakerGuiStatePayload(pos.immutable(), titleKey,
                     speaker.getCustomName(), String.join("\n", speaker.getTracks()), speaker.getPlayMode(),
                     speaker.getActionMode(), speaker.getRedstoneMode(), speaker.getRange(),
                     speaker.isLocked(), speaker.hasParticles(), speaker.hasUsb(), speaker.getUsbName(), open);
-            PacketDistributor.sendToPlayer(player, payload);
+        }
+
+        public static void broadcastGuiState(Level level, BlockPos pos, SpeakerBlockEntity speaker) {
+            if (!(level instanceof ServerLevel serverLevel)) {
+                return;
+            }
+            SpeakerGuiStatePayload payload = buildGuiState(pos, speaker, false);
+            for (ServerPlayer player : serverLevel.players()) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
         }
 
         public static void sendCommand(Level level, BlockPos pos, int command) {

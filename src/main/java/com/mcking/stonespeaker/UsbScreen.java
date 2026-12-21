@@ -11,40 +11,53 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** U 盘界面：勾选歌单 + 拖动排序，只有歌单、打开文件夹、弹出。 */
+/** U 盘界面：USB 编号、歌单勾选与拖动排序、打开文件夹、弹出。 */
 public class UsbScreen extends Screen {
     private static final int PANEL_W = 260;
-    private static final int PANEL_H = 200;
+    private static final int PANEL_H = 212;
     private static final int ROW_H = 16;
     private static final int HANDLE_W = 18;
+
+    private static final int COLOR_PANEL = 0xFF3B3B42;
+    private static final int COLOR_BORDER = 0xFF15151A;
+    private static final int COLOR_LIST = 0xFF26262C;
+    private static final int COLOR_ROW = 0xFF474750;
+    private static final int COLOR_ROW_BORDER = 0xFF1A1A20;
+    private static final int COLOR_TEXT = 0xFFEDEDED;
+    private static final int COLOR_TEXT_DIM = 0xFFB0B0B0;
 
     private final ItemStack stack;
     private final List<String> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
+    private EditBox nameBox;
+    private String name;
     private int scroll;
     private int dragging = -1;
 
     public UsbScreen(ItemStack stack) {
         super(Component.translatable("screen.explainationstone.usb"));
         this.stack = stack;
+        Component custom = stack.get(DataComponents.CUSTOM_NAME);
+        this.name = custom != null ? custom.getString() : "";
         List<String> playlist = ModComponents.getPlaylist(stack);
         this.selected.addAll(playlist);
         List<String> available = new ArrayList<>(UsbLibrary.listTracks());
-        // 已选曲目按歌单顺序排在前面，其余按名称排序
-        for (String name : playlist) {
-            if (available.contains(name)) {
-                this.rows.add(name);
+        for (String track : playlist) {
+            if (available.contains(track)) {
+                this.rows.add(track);
             }
         }
-        for (String name : available) {
-            if (!this.rows.contains(name)) {
-                this.rows.add(name);
+        for (String track : available) {
+            if (!this.rows.contains(track)) {
+                this.rows.add(track);
             }
         }
     }
@@ -58,7 +71,7 @@ public class UsbScreen extends Screen {
     }
 
     private int listTop() {
-        return panelTop() + 28;
+        return panelTop() + 32;
     }
 
     private int listHeight() {
@@ -73,20 +86,25 @@ public class UsbScreen extends Screen {
     protected void init() {
         int px = panelLeft();
         int py = panelTop();
+        this.nameBox = new EditBox(this.font, px + 42, py + 6, 140, 16,
+                Component.translatable("screen.explainationstone.usb.name"));
+        this.nameBox.setMaxLength(32);
+        this.nameBox.setValue(this.name);
+        this.addRenderableWidget(this.nameBox);
         this.addRenderableWidget(Button.builder(
                 Component.translatable("screen.explainationstone.usb.folder"),
                 button -> Util.getPlatform().openFile(UsbLibrary.musicDir().toFile()))
-                .bounds(px + 18, py + 168, 110, 20).build());
+                .bounds(px + 18, py + 178, 110, 20).build());
         this.addRenderableWidget(Button.builder(
                 Component.translatable("screen.explainationstone.usb.eject"), button -> this.onClose())
-                .bounds(px + 134, py + 168, 108, 20).build());
+                .bounds(px + 134, py + 178, 108, 20).build());
     }
 
     private List<String> playlist() {
         List<String> out = new ArrayList<>();
-        for (String name : this.rows) {
-            if (this.selected.contains(name)) {
-                out.add(name);
+        for (String track : this.rows) {
+            if (this.selected.contains(track)) {
+                out.add(track);
             }
         }
         return out;
@@ -111,13 +129,13 @@ public class UsbScreen extends Screen {
             int row = rowAt(mouseY);
             if (row >= 0) {
                 int px = panelLeft();
-                boolean handle = mouseX >= px + PANEL_W - 9 - HANDLE_W;
+                boolean handle = mouseX >= px + PANEL_W - 10 - HANDLE_W;
                 if (handle) {
                     this.dragging = row;
                 } else {
-                    String name = this.rows.get(row);
-                    if (!this.selected.remove(name)) {
-                        this.selected.add(name);
+                    String track = this.rows.get(row);
+                    if (!this.selected.remove(track)) {
+                        this.selected.add(track);
                     }
                 }
                 return true;
@@ -159,21 +177,22 @@ public class UsbScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
+    private static void drawBorder(GuiGraphics graphics, int x, int y, int w, int h, int color) {
+        graphics.fill(x, y, x + w, y + 1, color);
+        graphics.fill(x, y + h - 1, x + w, y + h, color);
+        graphics.fill(x, y, x + 1, y + h, color);
+        graphics.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
+        graphics.fill(0, 0, this.width, this.height, 0x80000000);
         int px = panelLeft();
         int py = panelTop();
-        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF9C9C9C);
-        graphics.fill(px, py, px + PANEL_W, py + 1, 0xFF3C3C3C);
-        graphics.fill(px, py + PANEL_H - 1, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
-        graphics.fill(px, py, px + 1, py + PANEL_H, 0xFF3C3C3C);
-        graphics.fill(px + PANEL_W - 1, py, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
-        graphics.fill(px + 9, py + 27, px + PANEL_W - 9, py + 161, 0xFFB4B4B4);
-        graphics.fill(px + 9, py + 27, px + PANEL_W - 9, py + 28, 0xFF4A4A4A);
-        graphics.fill(px + 9, py + 160, px + PANEL_W - 9, py + 161, 0xFF4A4A4A);
-        graphics.fill(px + 9, py + 27, px + 10, py + 161, 0xFF4A4A4A);
-        graphics.fill(px + PANEL_W - 10, py + 27, px + PANEL_W - 9, py + 161, 0xFF4A4A4A);
+        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, COLOR_PANEL);
+        drawBorder(graphics, px, py, PANEL_W, PANEL_H, COLOR_BORDER);
+        graphics.fill(px + 9, py + 31, px + PANEL_W - 9, py + 165, COLOR_LIST);
+        drawBorder(graphics, px + 9, py + 31, PANEL_W - 18, 134, COLOR_BORDER);
     }
 
     @Override
@@ -181,42 +200,44 @@ public class UsbScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int px = panelLeft();
         int py = panelTop();
-        graphics.drawString(this.font, this.title, px + 10, py + 9, 0xFFFFFF);
+        graphics.drawString(this.font, "USB #", px + 10, py + 10, COLOR_TEXT, false);
+        if (this.nameBox != null && this.nameBox.getValue().isEmpty() && !this.nameBox.isFocused()) {
+            graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb.name"),
+                    px + 47, py + 10, COLOR_TEXT_DIM, true);
+        }
         if (this.rows.isEmpty()) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb.empty"),
-                    px + 16, py + 40, 0xFF7A2020);
+                    px + 14, py + 36, COLOR_TEXT_DIM, false);
             return;
         }
         int end = Math.min(this.rows.size(), this.scroll + visibleRows());
         for (int i = this.scroll; i < end; i++) {
             int y = listTop() + (i - this.scroll) * ROW_H;
-            String name = this.rows.get(i);
-            boolean sel = this.selected.contains(name);
-            // checkbox
-            int bx = px + 14;
+            String track = this.rows.get(i);
+            boolean sel = this.selected.contains(track);
+            graphics.fill(px + 12, y, px + PANEL_W - 12, y + ROW_H - 1, COLOR_ROW);
+            drawBorder(graphics, px + 12, y, PANEL_W - 24, ROW_H - 1, COLOR_ROW_BORDER);
+            int bx = px + 16;
             int by = y + 4;
             graphics.fill(bx, by, bx + 8, by + 8, 0xFFF0F0F0);
-            graphics.fill(bx, by, bx + 8, by + 1, 0xFF404040);
-            graphics.fill(bx, by + 7, bx + 8, by + 8, 0xFF404040);
-            graphics.fill(bx, by, bx + 1, by + 8, 0xFF404040);
-            graphics.fill(bx + 7, by, bx + 8, by + 8, 0xFF404040);
+            drawBorder(graphics, bx, by, 8, 8, 0xFF202020);
             if (sel) {
                 graphics.fill(bx + 2, by + 3, bx + 4, by + 5, 0xFF208020);
                 graphics.fill(bx + 4, by + 2, bx + 6, by + 4, 0xFF208020);
             }
-            String label = this.font.plainSubstrByWidth(name, PANEL_W - 60);
-            graphics.drawString(this.font, label, bx + 12, y + 4, 0xFF101010);
-            // drag handle
-            int hx = px + PANEL_W - 22;
-            graphics.fill(hx, y + 4, hx + 8, y + 5, 0xFF303030);
-            graphics.fill(hx, y + 7, hx + 8, y + 8, 0xFF303030);
-            graphics.fill(hx, y + 10, hx + 8, y + 11, 0xFF303030);
+            String label = this.font.plainSubstrByWidth(track, PANEL_W - 64);
+            graphics.drawString(this.font, label, bx + 12, y + 4, COLOR_TEXT, false);
+            int hx = px + PANEL_W - 24;
+            graphics.fill(hx, y + 4, hx + 8, y + 5, COLOR_TEXT);
+            graphics.fill(hx, y + 7, hx + 8, y + 8, COLOR_TEXT);
+            graphics.fill(hx, y + 10, hx + 8, y + 11, COLOR_TEXT);
         }
     }
 
     @Override
     public void onClose() {
-        PacketDistributor.sendToServer(new SetPlaylistPayload(String.join("\n", playlist())));
+        String name = this.nameBox != null ? this.nameBox.getValue().trim() : this.name;
+        PacketDistributor.sendToServer(new SetPlaylistPayload(String.join("\n", playlist()), name));
         super.onClose();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null) {

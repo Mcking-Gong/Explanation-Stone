@@ -44,5 +44,6 @@
   "screen.explainationstone.mode.action.toggle_switch": "切换开关",
   "screen.explainationstone.mode.action.toggle_play": "切换播放",
   "screen.explainationstone.mode.action.next": "切歌",
-  "screen.explainationstone.mode.action.disabled": "禁用"
+  "screen.explainationstone.mode.action.disabled": "禁用",
+  "screen.explainationstone.usb.name": "编号"
 }

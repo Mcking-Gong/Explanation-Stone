@@ -95,6 +95,11 @@ public class SpeakerBlockEntity extends BlockEntity {
         this.setChanged();
     }
 
+    public void setUsbName(String name) {
+        this.usbName = name == null ? "" : name;
+        this.setChanged();
+    }
+
     public void applyGuiSettings(String name, String playMode, String actionMode, String redstoneMode,
                                  int range, boolean locked, boolean particles) {
         this.customName = name == null ? "" : name;

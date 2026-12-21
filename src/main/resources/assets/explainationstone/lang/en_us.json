@@ -44,5 +44,6 @@
   "screen.explainationstone.mode.action.toggle_switch": "Toggle",
   "screen.explainationstone.mode.action.toggle_play": "Pause",
   "screen.explainationstone.mode.action.next": "Next",
-  "screen.explainationstone.mode.action.disabled": "Disabled"
+  "screen.explainationstone.mode.action.disabled": "Disabled",
+  "screen.explainationstone.usb.name": "ID"
 }

@@ -26,6 +26,14 @@ public class SpeakerScreen extends Screen {
     private static final String[] ACTION_MODES = {"open_gui", "toggle_switch", "toggle_play", "next", "disabled"};
     private static final String[] REDSTONE_MODES = {"toggle_switch", "toggle_play", "next", "disabled"};
 
+    private static final int COLOR_PANEL = 0xFF3B3B42;
+    private static final int COLOR_BORDER = 0xFF15151A;
+    private static final int COLOR_LIST = 0xFF26262C;
+    private static final int COLOR_ROW = 0xFF474750;
+    private static final int COLOR_ROW_BORDER = 0xFF1A1A20;
+    private static final int COLOR_TEXT = 0xFFEDEDED;
+    private static final int COLOR_TEXT_DIM = 0xFFB0B0B0;
+
     private final BlockPos pos;
     private String titleKey = "block.explainationstone.stone_speaker";
     private String name = "";
@@ -42,6 +50,7 @@ public class SpeakerScreen extends Screen {
     private int dragging = -1;
 
     private EditBox nameBox;
+    private EditBox usbNameBox;
     private Button redstoneBtn;
     private Button actionBtn;
     private Button playModeBtn;
@@ -112,6 +121,12 @@ public class SpeakerScreen extends Screen {
         }).bounds(px + 70, py + 52, 100, 18).build();
         this.addRenderableWidget(this.actionBtn);
 
+        this.usbNameBox = new EditBox(this.font, px + 44, py + 80, 82, 16,
+                Component.translatable("screen.explainationstone.speaker.usb_id", ""));
+        this.usbNameBox.setMaxLength(32);
+        this.usbNameBox.setValue(this.usbName);
+        this.addRenderableWidget(this.usbNameBox);
+
         this.ejectBtn = Button.builder(Component.translatable("screen.explainationstone.usb.eject"), b -> {
             if (this.hasUsb && !this.locked) {
                 sendAction("eject", "");
@@ -119,14 +134,14 @@ public class SpeakerScreen extends Screen {
         }).bounds(px + 130, py + 80, 48, 16).build();
         this.addRenderableWidget(this.ejectBtn);
 
-        this.lockToggle = new ToggleSwitch(px + 262, py + 8, this.locked, value -> {
+        this.lockToggle = new ToggleSwitch(px + 260, py + 8, this.locked, value -> {
             this.locked = value;
             refreshWidgets();
             sendApply();
         });
         this.addRenderableWidget(this.lockToggle);
 
-        this.particleToggle = new ToggleSwitch(px + 262, py + 36, this.particles, value -> {
+        this.particleToggle = new ToggleSwitch(px + 260, py + 36, this.particles, value -> {
             this.particles = value;
             sendApply();
         });
@@ -139,7 +154,7 @@ public class SpeakerScreen extends Screen {
             this.playMode = cycle(PLAY_MODES, this.playMode);
             refreshWidgets();
             sendApply();
-        }).bounds(px + 250, py + 86, 62, 18).build();
+        }).bounds(px + 246, py + 86, 66, 18).build();
         this.addRenderableWidget(this.playModeBtn);
 
         this.prevBtn = Button.builder(Component.literal("|<"), b -> sendAction("transport", "prev"))
@@ -174,6 +189,10 @@ public class SpeakerScreen extends Screen {
         if (this.nameBox != null) {
             this.nameBox.setEditable(!this.locked);
         }
+        if (this.usbNameBox != null) {
+            this.usbNameBox.setVisible(this.hasUsb);
+            this.usbNameBox.setEditable(this.hasUsb && !this.locked);
+        }
         this.redstoneBtn.active = !this.locked;
         this.actionBtn.active = !this.locked;
         this.playModeBtn.active = !this.locked;
@@ -191,6 +210,9 @@ public class SpeakerScreen extends Screen {
         if (this.nameBox != null) {
             if (!this.nameBox.isFocused()) {
                 this.nameBox.setValue(this.name);
+            }
+            if (this.usbNameBox != null && !this.usbNameBox.isFocused()) {
+                this.usbNameBox.setValue(this.usbName);
             }
             refreshWidgets();
         }
@@ -222,8 +244,10 @@ public class SpeakerScreen extends Screen {
     }
 
     private void sendApply() {
+        String usbText = this.hasUsb && this.usbNameBox != null ? this.usbNameBox.getValue().trim() : this.usbName;
         String value = this.nameBox.getValue().trim() + "\n" + this.playMode + "\n" + this.actionMode
-                + "\n" + this.redstoneMode + "\n" + this.range + "\n" + this.locked + "\n" + this.particles;
+                + "\n" + this.redstoneMode + "\n" + this.range + "\n" + this.locked + "\n" + this.particles
+                + "\n" + usbText;
         sendAction("apply", value);
     }
 
@@ -305,20 +329,21 @@ public class SpeakerScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
+        graphics.fill(0, 0, this.width, this.height, 0x80000000);
         int px = panelLeft();
         int py = panelTop();
-        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF9C9C9C);
-        graphics.fill(px, py, px + PANEL_W, py + 1, 0xFF3C3C3C);
-        graphics.fill(px, py + PANEL_H - 1, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
-        graphics.fill(px, py, px + 1, py + PANEL_H, 0xFF3C3C3C);
-        graphics.fill(px + PANEL_W - 1, py, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
+        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, COLOR_PANEL);
+        drawBorder(graphics, px, py, PANEL_W, PANEL_H, COLOR_BORDER);
         // USB list box
-        graphics.fill(px + 9, py + 99, px + 181, py + 190, 0xFFB4B4B4);
-        graphics.fill(px + 9, py + 99, px + 181, py + 100, 0xFF4A4A4A);
-        graphics.fill(px + 9, py + 189, px + 181, py + 190, 0xFF4A4A4A);
-        graphics.fill(px + 9, py + 99, px + 10, py + 190, 0xFF4A4A4A);
-        graphics.fill(px + 180, py + 99, px + 181, py + 190, 0xFF4A4A4A);
+        graphics.fill(px + 9, py + 99, px + 181, py + 190, COLOR_LIST);
+        drawBorder(graphics, px + 9, py + 99, 172, 91, COLOR_BORDER);
+    }
+
+    private static void drawBorder(GuiGraphics graphics, int x, int y, int w, int h, int color) {
+        graphics.fill(x, y, x + w, y + 1, color);
+        graphics.fill(x, y + h - 1, x + w, y + h, color);
+        graphics.fill(x, y, x + 1, y + h, color);
+        graphics.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override
@@ -326,46 +351,48 @@ public class SpeakerScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int px = panelLeft();
         int py = panelTop();
-        int text = 0xFFFFFF;
         // Left column
-        graphics.drawString(this.font, Component.translatable(this.titleKey), px + 10, py + 11, text);
-        graphics.drawString(this.font, "#", px + 58, py + 11, text);
+        graphics.drawString(this.font, Component.translatable(this.titleKey), px + 10, py + 11, COLOR_TEXT, false);
+        graphics.drawString(this.font, "#", px + 58, py + 11, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.redstone"),
-                px + 10, py + 33, text);
+                px + 10, py + 33, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.action"),
-                px + 10, py + 57, text);
+                px + 10, py + 57, COLOR_TEXT, false);
         // USB header
-        String usbTitle = this.hasUsb && !this.usbName.isEmpty()
-                ? Component.translatable("screen.explainationstone.speaker.usb_id", this.usbName).getString()
-                : Component.translatable("screen.explainationstone.speaker.usb_empty").getString();
-        graphics.drawString(this.font, usbTitle, px + 12, py + 84, text);
-        // playlist rows
-        if (!this.hasUsb && this.playlist.isEmpty()) {
+        graphics.drawString(this.font, "USB #", px + 12, py + 84, COLOR_TEXT, false);
+        if (!this.hasUsb) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.usb_empty"),
-                    px + 16, py + 120, 0xFF505050);
+                    px + 46, py + 84, COLOR_TEXT_DIM, false);
+        }
+        // playlist rows
+        if (this.playlist.isEmpty()) {
+            graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.usb_empty"),
+                    px + 16, py + 120, COLOR_TEXT_DIM, false);
         } else {
             int end = Math.min(this.playlist.size(), this.scroll + visibleRows());
             for (int i = this.scroll; i < end; i++) {
                 int y = listTop() + (i - this.scroll) * ROW_H;
-                String label = this.font.plainSubstrByWidth(this.playlist.get(i), 140);
-                graphics.drawString(this.font, label, px + 14, y + 3, 0xFF101010);
+                graphics.fill(px + 12, y, px + 178, y + ROW_H - 1, COLOR_ROW);
+                drawBorder(graphics, px + 12, y, 166, ROW_H - 1, COLOR_ROW_BORDER);
+                String label = this.font.plainSubstrByWidth(this.playlist.get(i), 132);
+                graphics.drawString(this.font, label, px + 16, y + 3, COLOR_TEXT, false);
                 // drag handle bars
-                int hx = px + 170;
-                graphics.fill(hx, y + 3, hx + 6, y + 4, 0xFF303030);
-                graphics.fill(hx, y + 6, hx + 6, y + 7, 0xFF303030);
-                graphics.fill(hx, y + 9, hx + 6, y + 10, 0xFF303030);
+                int hx = px + 166;
+                graphics.fill(hx, y + 3, hx + 7, y + 4, COLOR_TEXT);
+                graphics.fill(hx, y + 6, hx + 7, y + 7, COLOR_TEXT);
+                graphics.fill(hx, y + 9, hx + 7, y + 10, COLOR_TEXT);
             }
         }
         // Right column
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.lock"),
-                px + 194, py + 11, text);
+                px + 194, py + 11, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.particles"),
-                px + 194, py + 39, text);
+                px + 194, py + 39, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.play_mode"),
-                px + 194, py + 91, text);
+                px + 194, py + 91, COLOR_TEXT, false);
         if (this.locked) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.locked_hint"),
-                    px + 194, py + 146, 0xFFD03030);
+                    px + 194, py + 146, 0xFFFF6060, false);
         }
     }
 
@@ -410,6 +437,7 @@ public class SpeakerScreen extends Screen {
         }
     }
 
+    /** 类似基岩版的双格切换按钮：一格是滑块，另一格显示开关状态。 */
     private static class ToggleSwitch extends AbstractWidget {
         private boolean on;
         private final java.util.function.Consumer<Boolean> onChange;
@@ -430,18 +458,39 @@ public class SpeakerScreen extends Screen {
             this.onChange.accept(this.on);
         }
 
+        private static void raised(GuiGraphics g, int x, int y, int w, int h, int base) {
+            g.fill(x, y, x + w, y + h, base);
+            g.fill(x, y, x + w, y + 1, 0xFFFFFFFF);
+            g.fill(x, y, x + 1, y + h, 0xFFFFFFFF);
+            g.fill(x, y + h - 1, x + w, y + h, 0xFF6E6E6E);
+            g.fill(x + w - 1, y, x + w, y + h, 0xFF6E6E6E);
+        }
+
         @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int track = this.on ? 0xFF2E8B45 : 0xFF555555;
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int x = getX();
             int y = getY();
-            graphics.fill(x + 2, y, x + 30, y + 16, track);
-            graphics.fill(x, y + 2, x + 2, y + 14, track);
-            graphics.fill(x + 30, y + 2, x + 32, y + 14, track);
-            int knobX = this.on ? x + 17 : x + 1;
-            graphics.fill(knobX + 1, y + 1, knobX + 13, y + 15, 0xFFF2F2F2);
-            graphics.fill(knobX, y + 2, knobX + 14, y + 14, 0xFFF2F2F2);
-            graphics.fill(knobX + 2, y, knobX + 12, y + 16, 0xFFF2F2F2);
+            // outer frame
+            g.fill(x, y, x + 32, y + 16, 0xFF1E1E1E);
+            g.fill(x + 1, y + 1, x + 31, y + 15, 0xFF4A4A4A);
+            int ly = y + 1;
+            int bh = 14;
+            if (!this.on) {
+                // 左格：滑块；右格：关闭指示
+                raised(g, x + 1, ly, 15, bh, 0xFFC6C6C6);
+                g.fill(x + 17, ly, x + 31, ly + bh, 0xFF5A5A5A);
+                int sx = x + 21;
+                int sy = y + 5;
+                g.fill(sx, sy, sx + 7, sy + 1, 0xFF333333);
+                g.fill(sx, sy + 6, sx + 7, sy + 7, 0xFF333333);
+                g.fill(sx, sy, sx + 1, sy + 7, 0xFF333333);
+                g.fill(sx + 6, sy, sx + 7, sy + 7, 0xFF333333);
+            } else {
+                // 左格：绿色开启指示；右格：滑块
+                g.fill(x + 1, ly, x + 16, ly + bh, 0xFF3E7D3A);
+                g.fill(x + 7, y + 4, x + 9, y + 12, 0xFFF0F0F0);
+                raised(g, x + 16, ly, 15, bh, 0xFFC6C6C6);
+            }
         }
 
         @Override
