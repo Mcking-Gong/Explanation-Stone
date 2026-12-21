@@ -7,6 +7,7 @@ import java.util.Map;
 import com.mcking.stonespeaker.client.ClientHooks;
 import com.mcking.stonespeaker.client.ClientPlayback;
 
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -53,7 +54,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -176,6 +179,21 @@ public final class StoneSpeaker {
         ModComponents.DATA_COMPONENTS.register(modEventBus);
         modEventBus.addListener(this::addCreative);
         modEventBus.addListener(this::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(StoneSpeaker::onPlayerTick);
+    }
+
+    /** 兜底：玩家已经持有铁锭时（例如从旧版本更新上来）也会解锁颂美铃配方。 */
+    private static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0) {
+            return;
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.is(Items.IRON_INGOT)) {
+                CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(),
+                        new ItemStack(Items.IRON_INGOT));
+                return;
+            }
+        }
     }
 
     private void addCreative(BuildCreativeModeTabContentsEvent event) {

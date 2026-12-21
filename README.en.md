@@ -38,3 +38,4 @@ Requires JDK 21 and NeoForge 21.1.268.
 
 MIT
 Audio is decoded by Minecraft's built-in Ogg Vorbis sound engine (OpenAL 3D audio).
+Changelog: [CHANGELOG.md](CHANGELOG.md)
