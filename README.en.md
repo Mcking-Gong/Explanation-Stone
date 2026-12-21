@@ -32,7 +32,7 @@ gradlew build      # output: build/libs/explainationstone-1.1.0.jar
 gradlew runClient  # dev client
 ```
 
-Requires JDK 21 and NeoForge 21.1.209.
+Requires JDK 21 and NeoForge 21.1.268.
 
 ## License
 

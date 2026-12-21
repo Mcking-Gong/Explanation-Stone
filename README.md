@@ -32,7 +32,7 @@ gradlew build      # 产物 build/libs/explainationstone-1.1.0.jar
 gradlew runClient  # 开发客户端
 ```
 
-需要 JDK 21、NeoForge 21.1.209。
+需要 JDK 21、NeoForge 21.1.268。
 
 ## 许可证
 
