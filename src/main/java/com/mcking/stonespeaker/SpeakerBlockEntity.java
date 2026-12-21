@@ -9,13 +9,18 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 讲解石保存插入的 U 盘歌单与模式。 */
+/** 讲解石 / 颂美铃保存的播放设置与插入的 U 盘歌单。 */
 public class SpeakerBlockEntity extends BlockEntity {
     private List<String> tracks = List.of();
     private String playMode = "list";
-    private String actionMode = "toggle_switch";
+    private String actionMode = "open_gui";
     private String redstoneMode = "toggle_switch";
     private int range = 16;
+    private boolean locked = false;
+    private boolean particles = true;
+    private String customName = "";
+    private String usbName = "";
+    private boolean hasUsb = false;
     private boolean playing = false;
     private boolean paused = false;
 
@@ -43,6 +48,26 @@ public class SpeakerBlockEntity extends BlockEntity {
         return range;
     }
 
+    public boolean isLocked() {
+        return locked;
+    }
+
+    public boolean hasParticles() {
+        return particles;
+    }
+
+    public String getCustomName() {
+        return customName;
+    }
+
+    public String getUsbName() {
+        return usbName;
+    }
+
+    public boolean hasUsb() {
+        return hasUsb;
+    }
+
     public boolean isPlaying() {
         return playing;
     }
@@ -51,15 +76,34 @@ public class SpeakerBlockEntity extends BlockEntity {
         return paused;
     }
 
-    public void setSettings(List<String> newTracks, String playMode, String actionMode, String redstoneMode,
-                            int range) {
+    public void setTracks(List<String> newTracks) {
         this.tracks = List.copyOf(newTracks);
+        this.setChanged();
+    }
+
+    public void setUsb(List<String> newTracks, String newUsbName) {
+        this.tracks = List.copyOf(newTracks);
+        this.usbName = newUsbName == null ? "" : newUsbName;
+        this.hasUsb = true;
+        this.setChanged();
+    }
+
+    public void clearUsb() {
+        this.tracks = List.of();
+        this.usbName = "";
+        this.hasUsb = false;
+        this.setChanged();
+    }
+
+    public void applyGuiSettings(String name, String playMode, String actionMode, String redstoneMode,
+                                 int range, boolean locked, boolean particles) {
+        this.customName = name == null ? "" : name;
         this.playMode = playMode;
         this.actionMode = actionMode;
         this.redstoneMode = redstoneMode;
         this.range = range;
-        this.playing = false;
-        this.paused = false;
+        this.locked = locked;
+        this.particles = particles;
         this.setChanged();
     }
 
@@ -86,6 +130,12 @@ public class SpeakerBlockEntity extends BlockEntity {
         tag.putString("ActionMode", this.actionMode);
         tag.putString("RedstoneMode", this.redstoneMode);
         tag.putInt("Range", this.range);
+        tag.putBoolean("Locked", this.locked);
+        tag.putBoolean("Particles", this.particles);
+        tag.putString("CustomName", this.customName);
+        tag.putString("UsbName", this.usbName);
+        tag.putBoolean("HasUsb", this.hasUsb);
+        tag.putBoolean("GuiV2", true);
     }
 
     @Override
@@ -102,8 +152,23 @@ public class SpeakerBlockEntity extends BlockEntity {
         }
         this.tracks = List.copyOf(loaded);
         this.playMode = tag.contains("PlayMode") ? tag.getString("PlayMode") : "list";
-        this.actionMode = tag.contains("ActionMode") ? tag.getString("ActionMode") : "toggle_switch";
         this.redstoneMode = tag.contains("RedstoneMode") ? tag.getString("RedstoneMode") : "toggle_switch";
         this.range = tag.contains("Range") ? tag.getInt("Range") : 16;
+        if (tag.getBoolean("GuiV2")) {
+            this.actionMode = tag.contains("ActionMode") ? tag.getString("ActionMode") : "open_gui";
+            this.locked = tag.getBoolean("Locked");
+            this.particles = !tag.contains("Particles") || tag.getBoolean("Particles");
+            this.customName = tag.getString("CustomName");
+            this.usbName = tag.getString("UsbName");
+            this.hasUsb = tag.getBoolean("HasUsb");
+        } else {
+            // 旧版本数据迁移：右键改为打开界面
+            this.actionMode = "open_gui";
+            this.locked = false;
+            this.particles = true;
+            this.customName = "";
+            this.usbName = "";
+            this.hasUsb = false;
+        }
     }
 }

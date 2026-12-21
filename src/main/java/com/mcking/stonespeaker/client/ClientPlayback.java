@@ -20,6 +20,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.valueproviders.ConstantFloat;
 import net.minecraft.sounds.SoundSource;
@@ -39,12 +40,12 @@ public final class ClientPlayback {
     private ClientPlayback() {
     }
 
-    public record Config(List<String> tracks, String playMode, int range) {
+    public record Config(List<String> tracks, String playMode, int range, boolean particles) {
     }
 
-    public static void sync(BlockPos pos, String rawTracks, String playMode, int range) {
+    public static void sync(BlockPos pos, String rawTracks, String playMode, int range, boolean particles) {
         BlockPos key = pos.immutable();
-        Config config = new Config(parseTracks(rawTracks), playMode, Math.max(4, range));
+        Config config = new Config(parseTracks(rawTracks), playMode, Math.max(4, range), particles);
         CONFIGS.put(key, config);
         Playing playing = PLAYING.get(key);
         if (playing != null) {
@@ -81,8 +82,28 @@ public final class ClientPlayback {
             }
             case PlaylistCommandPayload.NEXT -> {
                 Playing playing = PLAYING.get(key);
-                if (playing != null) {
+                if (playing == null) {
+                    Config config = CONFIGS.get(key);
+                    if (config != null && !config.tracks().isEmpty()) {
+                        playing = new Playing(key, config);
+                        PLAYING.put(key, playing);
+                        playing.startIndex(0);
+                    }
+                } else {
                     playing.next();
+                }
+            }
+            case PlaylistCommandPayload.PREV -> {
+                Playing playing = PLAYING.get(key);
+                if (playing == null) {
+                    Config config = CONFIGS.get(key);
+                    if (config != null && !config.tracks().isEmpty()) {
+                        playing = new Playing(key, config);
+                        PLAYING.put(key, playing);
+                        playing.startIndex(config.tracks().size() - 1);
+                    }
+                } else {
+                    playing.prev();
                 }
             }
             default -> {
@@ -190,6 +211,7 @@ public final class ClientPlayback {
         private List<String> tracks;
         private String playMode;
         private int range;
+        private boolean particles;
         private int index;
         private TrackSoundInstance instance;
         private double elapsed;
@@ -197,12 +219,15 @@ public final class ClientPlayback {
         private boolean paused;
         private boolean fallbackPaused;
         private boolean closed;
+        private final Random particleRandom = new Random();
+        private int particleTimer;
 
         private Playing(BlockPos pos, Config config) {
             this.pos = pos;
             this.tracks = config.tracks();
             this.playMode = config.playMode();
             this.range = config.range();
+            this.particles = config.particles();
         }
 
         private float volume() {
@@ -210,14 +235,23 @@ public final class ClientPlayback {
         }
 
         private void updateConfig(Config config) {
+            int oldRange = this.range;
             this.tracks = config.tracks();
             this.playMode = config.playMode();
             this.range = config.range();
+            this.particles = config.particles();
             if (this.index >= this.tracks.size()) {
                 this.index = 0;
             }
             if (this.instance != null) {
                 this.instance.setTrackVolume(volume());
+                if (oldRange != this.range) {
+                    ChannelAccess.ChannelHandle handle = findHandle(this.instance);
+                    if (handle != null) {
+                        float distance = volume() * ATTENUATION_DISTANCE;
+                        handle.execute(channel -> channel.linearAttenuation(distance));
+                    }
+                }
             }
         }
 
@@ -285,6 +319,24 @@ public final class ClientPlayback {
             startIndex(nextIndex());
         }
 
+        private void prev() {
+            if (this.tracks.isEmpty()) {
+                return;
+            }
+            startIndex(prevIndex());
+        }
+
+        private int prevIndex() {
+            if (this.tracks.size() <= 1) {
+                return 0;
+            }
+            if ("shuffle".equals(this.playMode)) {
+                int candidate = RANDOM.nextInt(this.tracks.size() - 1);
+                return candidate >= this.index ? candidate + 1 : candidate;
+            }
+            return (this.index - 1 + this.tracks.size()) % this.tracks.size();
+        }
+
         private void onEnd() {
             if ("single".equals(this.playMode)) {
                 startIndex(this.index);
@@ -344,6 +396,20 @@ public final class ClientPlayback {
                 return;
             }
             this.elapsed += 0.05;
+            if (this.particles) {
+                this.particleTimer++;
+                if (this.particleTimer >= 8) {
+                    this.particleTimer = 0;
+                    Minecraft minecraft = Minecraft.getInstance();
+                    if (minecraft.level != null) {
+                        double x = this.pos.getX() + 0.5 + (this.particleRandom.nextDouble() - 0.5) * 0.7;
+                        double y = this.pos.getY() + 1.05 + (this.particleRandom.nextDouble() - 0.5) * 0.2;
+                        double z = this.pos.getZ() + 0.5 + (this.particleRandom.nextDouble() - 0.5) * 0.7;
+                        minecraft.level.addParticle(ParticleTypes.NOTE, x, y, z,
+                                this.particleRandom.nextDouble(), 0.0, 0.0);
+                    }
+                }
+            }
             if (this.elapsed >= this.duration) {
                 onEnd();
             }

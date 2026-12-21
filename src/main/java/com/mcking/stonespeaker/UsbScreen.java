@@ -5,140 +5,81 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.mcking.stonespeaker.client.ClientSoundPack;
+
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
-import com.mcking.stonespeaker.client.ClientSoundPack;
 
-/** U 盘界面：勾选/排序曲目，设置播放模式、传播距离、右键/红石模式。 */
+/** U 盘界面：勾选歌单 + 拖动排序，只有歌单、打开文件夹、弹出。 */
 public class UsbScreen extends Screen {
-    private static final String[] PLAY_MODES = {"list", "single", "shuffle"};
-    private static final String[] ACTION_MODES = {"toggle_switch", "toggle_play", "next", "disabled"};
-    private static final int[] RANGES = {8, 16, 24, 32, 48, 64};
+    private static final int PANEL_W = 260;
+    private static final int PANEL_H = 200;
+    private static final int ROW_H = 16;
+    private static final int HANDLE_W = 18;
 
     private final ItemStack stack;
     private final List<String> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
-    private String playMode;
-    private String actionMode;
-    private String redstoneMode;
-    private int range;
     private int scroll;
+    private int dragging = -1;
 
     public UsbScreen(ItemStack stack) {
         super(Component.translatable("screen.explainationstone.usb"));
         this.stack = stack;
-        this.rows.addAll(UsbLibrary.listTracks());
-        this.selected.addAll(ModComponents.getPlaylist(stack));
-        this.playMode = ModComponents.getPlayMode(stack);
-        this.actionMode = ModComponents.getActionMode(stack);
-        this.redstoneMode = ModComponents.getRedstoneMode(stack);
-        this.range = ModComponents.getRange(stack);
+        List<String> playlist = ModComponents.getPlaylist(stack);
+        this.selected.addAll(playlist);
+        List<String> available = new ArrayList<>(UsbLibrary.listTracks());
+        // 已选曲目按歌单顺序排在前面，其余按名称排序
+        for (String name : playlist) {
+            if (available.contains(name)) {
+                this.rows.add(name);
+            }
+        }
+        for (String name : available) {
+            if (!this.rows.contains(name)) {
+                this.rows.add(name);
+            }
+        }
+    }
+
+    private int panelLeft() {
+        return (this.width - PANEL_W) / 2;
+    }
+
+    private int panelTop() {
+        return (this.height - PANEL_H) / 2;
+    }
+
+    private int listTop() {
+        return panelTop() + 28;
+    }
+
+    private int listHeight() {
+        return 132;
+    }
+
+    private int visibleRows() {
+        return listHeight() / ROW_H;
     }
 
     @Override
     protected void init() {
-        rebuild();
-    }
-
-    private void rebuild() {
-        this.clearWidgets();
-        int left = this.width / 2 - 121;
-        int top = 28;
-        int rowHeight = 18;
-        int maxRows = Math.max(3, Math.min(8, (this.height - 120 - top) / rowHeight));
-        int end = Math.min(this.rows.size(), this.scroll + maxRows);
-        for (int i = this.scroll; i < end; i++) {
-            int y = top + (i - this.scroll) * rowHeight;
-            String name = this.rows.get(i);
-            final int index = i;
-            this.addRenderableWidget(Button.builder(rowLabel(name), button -> {
-                if (!this.selected.remove(name)) {
-                    this.selected.add(name);
-                }
-                rebuild();
-            }).bounds(left, y, 190, 18).build());
-            this.addRenderableWidget(Button.builder(Component.literal("↑"), button -> move(index, -1))
-                    .bounds(left + 194, y, 18, 18).build());
-            this.addRenderableWidget(Button.builder(Component.literal("↓"), button -> move(index, 1))
-                    .bounds(left + 214, y, 18, 18).build());
-        }
-
-        int row1 = this.height - 64;
-        int row2 = this.height - 42;
-        int row3 = this.height - 20;
-        this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.explainationstone.usb.play_mode", mode("play." + this.playMode)),
-                button -> {
-                    this.playMode = cycle(PLAY_MODES, this.playMode);
-                    rebuild();
-                }).bounds(left, row1, 118, 20).build());
-        this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.explainationstone.usb.range", this.range),
-                button -> {
-                    this.range = cycleRange(this.range);
-                    rebuild();
-                }).bounds(left + 124, row1, 118, 20).build());
-        this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.explainationstone.usb.action_mode", mode("action." + this.actionMode)),
-                button -> {
-                    this.actionMode = cycle(ACTION_MODES, this.actionMode);
-                    rebuild();
-                }).bounds(left, row2, 118, 20).build());
-        this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.explainationstone.usb.redstone_mode", mode("action." + this.redstoneMode)),
-                button -> {
-                    this.redstoneMode = cycle(ACTION_MODES, this.redstoneMode);
-                    rebuild();
-                }).bounds(left + 124, row2, 118, 20).build());
+        int px = panelLeft();
+        int py = panelTop();
         this.addRenderableWidget(Button.builder(
                 Component.translatable("screen.explainationstone.usb.folder"),
                 button -> Util.getPlatform().openFile(UsbLibrary.musicDir().toFile()))
-                .bounds(left, row3, 118, 20).build());
+                .bounds(px + 18, py + 168, 110, 20).build());
         this.addRenderableWidget(Button.builder(
                 Component.translatable("screen.explainationstone.usb.eject"), button -> this.onClose())
-                .bounds(left + 124, row3, 118, 20).build());
-    }
-
-    private void move(int index, int delta) {
-        int target = index + delta;
-        if (target < 0 || target >= this.rows.size()) {
-            return;
-        }
-        String value = this.rows.remove(index);
-        this.rows.add(target, value);
-        rebuild();
-    }
-
-    private static String cycle(String[] values, String current) {
-        for (int i = 0; i < values.length; i++) {
-            if (values[i].equals(current)) {
-                return values[(i + 1) % values.length];
-            }
-        }
-        return values[0];
-    }
-
-    private static int cycleRange(int current) {
-        for (int i = 0; i < RANGES.length; i++) {
-            if (RANGES[i] == current) {
-                return RANGES[(i + 1) % RANGES.length];
-            }
-        }
-        return RANGES[1];
-    }
-
-    private static Component mode(String key) {
-        return Component.translatable("screen.explainationstone.usb.mode." + key);
-    }
-
-    private Component rowLabel(String name) {
-        return Component.literal((this.selected.contains(name) ? "[x] " : "[ ] ") + name);
+                .bounds(px + 134, py + 168, 108, 20).build());
     }
 
     private List<String> playlist() {
@@ -151,33 +92,131 @@ public class UsbScreen extends Screen {
         return out;
     }
 
+    private boolean inList(double mx, double my) {
+        int px = panelLeft();
+        return mx >= px + 9 && mx <= px + PANEL_W - 9 && my >= listTop() && my <= listTop() + listHeight();
+    }
+
+    private int rowAt(double my) {
+        int row = this.scroll + (int) ((my - listTop()) / ROW_H);
+        if (row < 0 || row >= this.rows.size()) {
+            return -1;
+        }
+        return row;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && inList(mouseX, mouseY)) {
+            int row = rowAt(mouseY);
+            if (row >= 0) {
+                int px = panelLeft();
+                boolean handle = mouseX >= px + PANEL_W - 9 - HANDLE_W;
+                if (handle) {
+                    this.dragging = row;
+                } else {
+                    String name = this.rows.get(row);
+                    if (!this.selected.remove(name)) {
+                        this.selected.add(name);
+                    }
+                }
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.dragging >= 0 && this.dragging < this.rows.size()) {
+            int row = rowAt(mouseY);
+            if (row >= 0 && row != this.dragging) {
+                String value = this.rows.remove(this.dragging);
+                this.rows.add(row, value);
+                this.dragging = row;
+            }
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.dragging >= 0) {
+            this.dragging = -1;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int maxScroll = Math.max(0, this.rows.size() - Math.max(3, Math.min(8, (this.height - 120 - 28) / 18)));
-        int next = Math.max(0, Math.min(maxScroll, this.scroll - (int) Math.signum(scrollY)));
-        if (next != this.scroll) {
-            this.scroll = next;
-            rebuild();
+        if (inList(mouseX, mouseY)) {
+            int maxScroll = Math.max(0, this.rows.size() - visibleRows());
+            this.scroll = Mth.clamp(this.scroll - (int) Math.signum(scrollY), 0, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, this.width, this.height, 0x66000000);
+        int px = panelLeft();
+        int py = panelTop();
+        graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF9C9C9C);
+        graphics.fill(px, py, px + PANEL_W, py + 1, 0xFF3C3C3C);
+        graphics.fill(px, py + PANEL_H - 1, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
+        graphics.fill(px, py, px + 1, py + PANEL_H, 0xFF3C3C3C);
+        graphics.fill(px + PANEL_W - 1, py, px + PANEL_W, py + PANEL_H, 0xFF3C3C3C);
+        graphics.fill(px + 9, py + 27, px + PANEL_W - 9, py + 161, 0xFFB4B4B4);
+        graphics.fill(px + 9, py + 27, px + PANEL_W - 9, py + 28, 0xFF4A4A4A);
+        graphics.fill(px + 9, py + 160, px + PANEL_W - 9, py + 161, 0xFF4A4A4A);
+        graphics.fill(px + 9, py + 27, px + 10, py + 161, 0xFF4A4A4A);
+        graphics.fill(px + PANEL_W - 10, py + 27, px + PANEL_W - 9, py + 161, 0xFF4A4A4A);
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFF);
+        int px = panelLeft();
+        int py = panelTop();
+        graphics.drawString(this.font, this.title, px + 10, py + 9, 0xFFFFFF);
         if (this.rows.isEmpty()) {
-            graphics.drawCenteredString(this.font,
-                    Component.translatable("screen.explainationstone.usb.empty"),
-                    this.width / 2, 40, 0xFF8080);
+            graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb.empty"),
+                    px + 16, py + 40, 0xFF7A2020);
+            return;
+        }
+        int end = Math.min(this.rows.size(), this.scroll + visibleRows());
+        for (int i = this.scroll; i < end; i++) {
+            int y = listTop() + (i - this.scroll) * ROW_H;
+            String name = this.rows.get(i);
+            boolean sel = this.selected.contains(name);
+            // checkbox
+            int bx = px + 14;
+            int by = y + 4;
+            graphics.fill(bx, by, bx + 8, by + 8, 0xFFF0F0F0);
+            graphics.fill(bx, by, bx + 8, by + 1, 0xFF404040);
+            graphics.fill(bx, by + 7, bx + 8, by + 8, 0xFF404040);
+            graphics.fill(bx, by, bx + 1, by + 8, 0xFF404040);
+            graphics.fill(bx + 7, by, bx + 8, by + 8, 0xFF404040);
+            if (sel) {
+                graphics.fill(bx + 2, by + 3, bx + 4, by + 5, 0xFF208020);
+                graphics.fill(bx + 4, by + 2, bx + 6, by + 4, 0xFF208020);
+            }
+            String label = this.font.plainSubstrByWidth(name, PANEL_W - 60);
+            graphics.drawString(this.font, label, bx + 12, y + 4, 0xFF101010);
+            // drag handle
+            int hx = px + PANEL_W - 22;
+            graphics.fill(hx, y + 4, hx + 8, y + 5, 0xFF303030);
+            graphics.fill(hx, y + 7, hx + 8, y + 8, 0xFF303030);
+            graphics.fill(hx, y + 10, hx + 8, y + 11, 0xFF303030);
         }
     }
 
     @Override
     public void onClose() {
-        PacketDistributor.sendToServer(new SetPlaylistPayload(String.join("\n", playlist()),
-                this.playMode, this.actionMode, this.redstoneMode, this.range));
+        PacketDistributor.sendToServer(new SetPlaylistPayload(String.join("\n", playlist())));
         super.onClose();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null) {

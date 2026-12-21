@@ -4,11 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.mcking.stonespeaker.client.ClientHooks;
 import com.mcking.stonespeaker.client.ClientPlayback;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +21,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +30,10 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -70,6 +76,10 @@ public final class StoneSpeaker {
     /** 没有插入 U 盘时，讲解石默认播放的曲目（内置音乐复制到 config 目录）。 */
     public static final String DEFAULT_TRACK = "music.ogg";
 
+    public static final String[] PLAY_MODES = {"list", "single", "shuffle"};
+    public static final String[] ACTION_MODES = {"open_gui", "toggle_switch", "toggle_play", "next", "disabled"};
+    public static final String[] REDSTONE_MODES = {"toggle_switch", "toggle_play", "next", "disabled"};
+
     // 讲解石
     public static final DeferredBlock<SpeakerBlock> STONE_SPEAKER = BLOCKS.register(
             "stone_speaker",
@@ -79,10 +89,9 @@ public final class StoneSpeaker {
                     .noOcclusion())
     );
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> STONE_SPEAKER_ITEM =
+    public static final DeferredItem<BlockItem> STONE_SPEAKER_ITEM =
             ITEMS.register("stone_speaker",
-                    () -> new net.minecraft.world.item.BlockItem(STONE_SPEAKER.get(),
-                            new net.minecraft.world.item.Item.Properties()));
+                    () -> new BlockItem(STONE_SPEAKER.get(), new Item.Properties()));
 
     // 颂美铃：壁挂式音箱，功能和讲解石一样
     public static final DeferredBlock<SpeakerBlock> SONGMEI_BELL = BLOCKS.register(
@@ -95,15 +104,25 @@ public final class StoneSpeaker {
                     SpeakerBlock.SONGMEI_SHAPE_SOUTH, SpeakerBlock.SONGMEI_SHAPE_WEST)
     );
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> SONGMEI_BELL_ITEM =
+    public static final DeferredItem<BlockItem> SONGMEI_BELL_ITEM =
             ITEMS.register("songmei_bell",
-                    () -> new net.minecraft.world.item.BlockItem(SONGMEI_BELL.get(),
-                            new net.minecraft.world.item.Item.Properties()));
+                    () -> new SongmeiBellItem(new Item.Properties()));
+
+    // 贴墙版颂美铃（由颂美铃物品点墙放置）
+    public static final DeferredBlock<WallSpeakerBlock> SONGMEI_BELL_WALL = BLOCKS.register(
+            "songmei_bell_wall",
+            () -> new WallSpeakerBlock(BlockBehaviour.Properties.of()
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion(),
+                    SpeakerBlock.SONGMEI_WALL_SHAPE_NORTH, SpeakerBlock.SONGMEI_WALL_SHAPE_EAST,
+                    SpeakerBlock.SONGMEI_WALL_SHAPE_SOUTH, SpeakerBlock.SONGMEI_WALL_SHAPE_WEST)
+    );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpeakerBlockEntity>> SPEAKER_BE =
             BLOCK_ENTITIES.register("stone_speaker",
                     () -> BlockEntityType.Builder.of(SpeakerBlockEntity::new,
-                            STONE_SPEAKER.get(), SONGMEI_BELL.get())
+                            STONE_SPEAKER.get(), SONGMEI_BELL.get(), SONGMEI_BELL_WALL.get())
                             .build(null));
 
     // U 盘
@@ -176,71 +195,197 @@ public final class StoneSpeaker {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(SetPlaylistPayload.TYPE, SetPlaylistPayload.STREAM_CODEC,
                 StoneSpeaker::onSetPlaylist);
+        registrar.playToServer(SpeakerGuiActionPayload.TYPE, SpeakerGuiActionPayload.STREAM_CODEC,
+                StoneSpeaker::onGuiAction);
         registrar.playToClient(PlaylistSyncPayload.TYPE, PlaylistSyncPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPlayback.sync(payload.pos(), payload.tracks(), payload.playMode(),
-                                payload.range())));
+                                payload.range(), payload.particles())));
         registrar.playToClient(PlaylistCommandPayload.TYPE, PlaylistCommandPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPlayback.command(payload.pos(), payload.command())));
+        registrar.playToClient(SpeakerGuiStatePayload.TYPE, SpeakerGuiStatePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> ClientHooks.onSpeakerState(payload)));
     }
 
-    /** 客户端保存 U 盘歌单与模式。 */
+    /** 客户端保存 U 盘歌单。 */
     private static void onSetPlaylist(SetPlaylistPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            List<String> tracks = new ArrayList<>();
-            for (String part : payload.tracks().split("\n")) {
-                if (!part.isBlank()) {
-                    tracks.add(part.trim());
-                }
-            }
+            List<String> tracks = parseList(payload.tracks());
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof UsbDriveItem) {
                     ModComponents.setPlaylist(stack, tracks);
-                    ModComponents.setSettings(stack, payload.playMode(), payload.actionMode(),
-                            payload.redstoneMode(), payload.range());
                     break;
                 }
             }
         });
     }
 
-    /** 模型实际占用的体积（Blockbench 坐标 x3..13, y0..12, z4..13），按朝向旋转。 */
-    public static final class SpeakerBlock extends Block implements EntityBlock {
+    private static List<String> parseList(String raw) {
+        List<String> out = new ArrayList<>();
+        if (raw != null) {
+            for (String part : raw.split("\n")) {
+                if (!part.isBlank()) {
+                    out.add(part.trim());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String validate(String value, String[] allowed, String fallback) {
+        for (String s : allowed) {
+            if (s.equals(value)) {
+                return value;
+            }
+        }
+        return fallback;
+    }
+
+    /** 方块 GUI 操作处理。 */
+    private static void onGuiAction(SpeakerGuiActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            BlockPos pos = payload.pos();
+            if (!(player.level().getBlockEntity(pos) instanceof SpeakerBlockEntity speaker)) {
+                return;
+            }
+            switch (payload.action()) {
+                case "request" -> SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                case "apply" -> {
+                    String[] parts = payload.value().split("\n", -1);
+                    if (parts.length >= 7) {
+                        String name = parts[0].trim();
+                        if (name.length() > 32) {
+                            name = name.substring(0, 32);
+                        }
+                        String playMode = validate(parts[1], PLAY_MODES, "list");
+                        String actionMode = validate(parts[2], ACTION_MODES, "open_gui");
+                        String redstoneMode = validate(parts[3], REDSTONE_MODES, "toggle_switch");
+                        int range = 16;
+                        try {
+                            range = Integer.parseInt(parts[4].trim());
+                        } catch (Exception ignored) {
+                        }
+                        range = Math.max(4, Math.min(64, range));
+                        boolean locked = Boolean.parseBoolean(parts[5]);
+                        boolean particles = Boolean.parseBoolean(parts[6]);
+                        speaker.applyGuiSettings(name, playMode, actionMode, redstoneMode, range,
+                                locked, particles);
+                        SpeakerBlock.syncState(player.level(), pos, speaker);
+                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                    }
+                }
+                case "eject" -> {
+                    if (speaker.isLocked() || !speaker.hasUsb()) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                        return;
+                    }
+                    ItemStack usb = new ItemStack(USB_DRIVE.get());
+                    ModComponents.setPlaylist(usb, speaker.getTracks());
+                    if (!speaker.getUsbName().isEmpty()) {
+                        usb.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                                Component.literal(speaker.getUsbName()));
+                    }
+                    if (!player.getInventory().add(usb)) {
+                        player.drop(usb, false);
+                    }
+                    speaker.clearUsb();
+                    speaker.setPlaying(false);
+                    SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.STOP);
+                    SpeakerBlock.syncState(player.level(), pos, speaker);
+                    SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                }
+                case "playlist" -> {
+                    if (speaker.isLocked()) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                        return;
+                    }
+                    speaker.setTracks(parseList(payload.value()));
+                    SpeakerBlock.syncState(player.level(), pos, speaker);
+                    SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                }
+                case "transport" -> {
+                    SpeakerBlock.syncState(player.level(), pos, speaker);
+                    switch (payload.value()) {
+                        case "prev" -> {
+                            SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.PREV);
+                            speaker.setPlaying(true);
+                            speaker.setPaused(false);
+                        }
+                        case "next" -> {
+                            SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.NEXT);
+                            speaker.setPlaying(true);
+                            speaker.setPaused(false);
+                        }
+                        default -> {
+                            if (!speaker.isPlaying()) {
+                                SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.PLAY);
+                                speaker.setPlaying(true);
+                                speaker.setPaused(false);
+                            } else {
+                                SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.TOGGLE_PAUSE);
+                                speaker.setPaused(!speaker.isPaused());
+                            }
+                        }
+                    }
+                    SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                }
+                default -> {
+                }
+            }
+        });
+    }
+
+    /** 模型实际占用的体积，按朝向旋转。 */
+    public static class SpeakerBlock extends Block implements EntityBlock {
         public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
         public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
-        private static final double MUSIC_RANGE = 64.0;
-
         private static final VoxelShape SHAPE_NORTH = Shapes.box(
                 3.0 / 16.0, 0.0, 4.0 / 16.0,
-                13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
+                13.0 / 16.0, 12.0 / 16.0, 13.55 / 16.0);
         private static final VoxelShape SHAPE_EAST = Shapes.box(
-                3.0 / 16.0, 0.0, 3.0 / 16.0,
+                2.45 / 16.0, 0.0, 3.0 / 16.0,
                 12.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
         private static final VoxelShape SHAPE_SOUTH = Shapes.box(
-                3.0 / 16.0, 0.0, 3.0 / 16.0,
+                3.0 / 16.0, 0.0, 2.45 / 16.0,
                 13.0 / 16.0, 12.0 / 16.0, 12.0 / 16.0);
         private static final VoxelShape SHAPE_WEST = Shapes.box(
                 4.0 / 16.0, 0.0, 3.0 / 16.0,
-                13.0 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
+                13.55 / 16.0, 12.0 / 16.0, 13.0 / 16.0);
 
         public static final VoxelShape SONGMEI_SHAPE_NORTH = Shapes.box(
-                2.9 / 16.0, 0.0, 3.468 / 16.0,
-                13.1 / 16.0, 12.55 / 16.0, 11.12 / 16.0);
+                2.9 / 16.0, 0.0, 3.44 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 11.32 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_EAST = Shapes.box(
-                4.88 / 16.0, 0.0, 2.9 / 16.0,
-                12.532 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                4.68 / 16.0, 0.0, 2.9 / 16.0,
+                12.56 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_SOUTH = Shapes.box(
-                2.9 / 16.0, 0.0, 4.88 / 16.0,
-                13.1 / 16.0, 12.55 / 16.0, 12.532 / 16.0);
+                2.9 / 16.0, 0.0, 4.68 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 12.56 / 16.0);
         public static final VoxelShape SONGMEI_SHAPE_WEST = Shapes.box(
-                3.468 / 16.0, 0.0, 2.9 / 16.0,
-                11.12 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                3.44 / 16.0, 0.0, 2.9 / 16.0,
+                11.32 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+
+        public static final VoxelShape SONGMEI_WALL_SHAPE_NORTH = Shapes.box(
+                2.9 / 16.0, 0.0, 8.12 / 16.0,
+                13.1 / 16.0, 12.55 / 16.0, 16.0 / 16.0);
+        public static final VoxelShape SONGMEI_WALL_SHAPE_EAST = Shapes.box(
+                0.0, 0.0, 2.9 / 16.0,
+                7.88 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+        public static final VoxelShape SONGMEI_WALL_SHAPE_SOUTH = Shapes.box(
+                2.9 / 16.0, 0.0, 0.0,
+                13.1 / 16.0, 12.55 / 16.0, 7.88 / 16.0);
+        public static final VoxelShape SONGMEI_WALL_SHAPE_WEST = Shapes.box(
+                8.12 / 16.0, 0.0, 2.9 / 16.0,
+                16.0 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         private final VoxelShape shapeNorth;
         private final VoxelShape shapeEast;
@@ -299,35 +444,50 @@ public final class StoneSpeaker {
             return new SpeakerBlockEntity(pos, state);
         }
 
-        /** 拿 U 盘右键：把歌单与模式写进讲解石（不自动播放）。 */
+        /** 拿 U 盘右键：把 U 盘插入方块（消耗物品，保存歌单并显示在界面的 USB 栏）。 */
         @Override
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                   Player player, InteractionHand hand, BlockHitResult hitResult) {
             if (stack.getItem() instanceof UsbDriveItem) {
                 if (!level.isClientSide && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
-                    speaker.setSettings(ModComponents.getPlaylist(stack),
-                            ModComponents.getPlayMode(stack),
-                            ModComponents.getActionMode(stack),
-                            ModComponents.getRedstoneMode(stack),
-                            ModComponents.getRange(stack));
-                    sendSync(level, pos, speaker.getTracks(), speaker.getPlayMode(), speaker.getRange());
+                    if (speaker.isLocked()) {
+                        return ItemInteractionResult.sidedSuccess(false);
+                    }
+                    List<String> tracks = ModComponents.getPlaylist(stack);
+                    speaker.setUsb(tracks, stack.getHoverName().getString());
+                    speaker.setPlaying(false);
+                    if (!player.isCreative()) {
+                        stack.shrink(1);
+                    }
+                    SpeakerBlock.sendCommand(level, pos, PlaylistCommandPayload.STOP);
+                    SpeakerBlock.syncState(level, pos, speaker);
+                    if (player instanceof ServerPlayer serverPlayer) {
+                        SpeakerBlock.sendGuiState(serverPlayer, pos, speaker, false);
+                    }
                 }
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
             }
             return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
         }
 
-        /** 空手右键：按 U 盘的「右键模式」执行。 */
+        /** 空手右键：默认打开方块界面；设置为其他右键模式时执行对应动作（潜行始终打开界面）。 */
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                   Player player, BlockHitResult hitResult) {
-            if (!level.isClientSide) {
-                applyActionMode(level, pos);
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
+                boolean openGui = "open_gui".equals(speaker.getActionMode()) || player.isCrouching();
+                if (openGui) {
+                    if (player instanceof ServerPlayer serverPlayer) {
+                        SpeakerBlock.sendGuiState(serverPlayer, pos, speaker, true);
+                    }
+                } else {
+                    SpeakerBlock.executeMode(level, pos, speaker, speaker.getActionMode());
+                }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        /** 红石：按 U 盘的「红石模式」执行。 */
+        /** 红石：按红石模式执行；只在上升沿触发一次。 */
         @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos,
                                        Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
@@ -339,60 +499,44 @@ public final class StoneSpeaker {
                 return;
             }
             level.setBlock(pos, state.setValue(POWERED, powered), 3);
-            // 只在上升沿触发：脉冲或持续信号都只算一次
             if (!powered) {
                 return;
             }
             if (!(level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker)) {
                 return;
             }
-            if (!speaker.hasTracks()) {
-                sendSync(level, pos, List.of(DEFAULT_TRACK), "list", ModComponents.DEFAULT_RANGE);
-            }
-            switch (speaker.getRedstoneMode()) {
-                case "disabled" -> {
-                }
-                case "next" -> sendCommand(level, pos, PlaylistCommandPayload.NEXT);
-                case "toggle_play" -> {
-                    sendCommand(level, pos, PlaylistCommandPayload.TOGGLE_PAUSE);
-                    speaker.setPaused(!speaker.isPaused());
-                }
-                default -> {
-                    if (speaker.isPlaying()) {
-                        sendCommand(level, pos, PlaylistCommandPayload.STOP);
-                        speaker.setPlaying(false);
-                    } else {
-                        sendCommand(level, pos, PlaylistCommandPayload.PLAY);
-                        speaker.setPlaying(true);
-                    }
-                }
-            }
+            SpeakerBlock.executeMode(level, pos, speaker, speaker.getRedstoneMode());
         }
 
-        /** 方块被破坏/替换：停止这个坐标的播放。 */
         @Override
         protected void onRemove(BlockState state, Level level, BlockPos pos,
                                 BlockState newState, boolean movedByPiston) {
             if (!level.isClientSide && !state.is(newState.getBlock())) {
-                broadcastStop(level, pos);
+                SpeakerBlock.broadcastStop(level, pos);
             }
             super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
-        private static void applyActionMode(Level level, BlockPos pos) {
-            if (!(level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker)) {
-                return;
-            }
-            if (!speaker.hasTracks()) {
-                sendSync(level, pos, List.of(DEFAULT_TRACK), "list", ModComponents.DEFAULT_RANGE);
-            }
-            switch (speaker.getActionMode()) {
+        /** 按模式执行一次动作（右键 / 红石共用）。 */
+        public static void executeMode(Level level, BlockPos pos, SpeakerBlockEntity speaker, String mode) {
+            syncState(level, pos, speaker);
+            switch (mode) {
                 case "disabled" -> {
                 }
-                case "next" -> sendCommand(level, pos, PlaylistCommandPayload.NEXT);
+                case "next" -> {
+                    sendCommand(level, pos, PlaylistCommandPayload.NEXT);
+                    speaker.setPlaying(true);
+                    speaker.setPaused(false);
+                }
                 case "toggle_play" -> {
-                    sendCommand(level, pos, PlaylistCommandPayload.TOGGLE_PAUSE);
-                    speaker.setPaused(!speaker.isPaused());
+                    if (!speaker.isPlaying()) {
+                        sendCommand(level, pos, PlaylistCommandPayload.PLAY);
+                        speaker.setPlaying(true);
+                        speaker.setPaused(false);
+                    } else {
+                        sendCommand(level, pos, PlaylistCommandPayload.TOGGLE_PAUSE);
+                        speaker.setPaused(!speaker.isPaused());
+                    }
                 }
                 default -> {
                     if (speaker.isPlaying()) {
@@ -406,37 +550,76 @@ public final class StoneSpeaker {
             }
         }
 
-        private static void sendSync(Level level, BlockPos pos, List<String> tracks, String playMode, int range) {
+        public static void syncState(Level level, BlockPos pos, SpeakerBlockEntity speaker) {
+            List<String> tracks = speaker.hasTracks() ? speaker.getTracks() : List.of(DEFAULT_TRACK);
             PlaylistSyncPayload payload = new PlaylistSyncPayload(pos.immutable(),
-                    String.join("\n", tracks), playMode, range);
+                    String.join("\n", tracks), speaker.getPlayMode(), speaker.getRange(),
+                    speaker.hasParticles());
             sendNear(level, pos, payload);
         }
 
-        private static void sendCommand(Level level, BlockPos pos, int command) {
+        public static void sendGuiState(ServerPlayer player, BlockPos pos, SpeakerBlockEntity speaker, boolean open) {
+            String titleKey = speaker.getBlockState().getBlock().getDescriptionId();
+            SpeakerGuiStatePayload payload = new SpeakerGuiStatePayload(pos.immutable(), titleKey,
+                    speaker.getCustomName(), String.join("\n", speaker.getTracks()), speaker.getPlayMode(),
+                    speaker.getActionMode(), speaker.getRedstoneMode(), speaker.getRange(),
+                    speaker.isLocked(), speaker.hasParticles(), speaker.hasUsb(), speaker.getUsbName(), open);
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+
+        public static void sendCommand(Level level, BlockPos pos, int command) {
             sendNear(level, pos, new PlaylistCommandPayload(pos.immutable(), command));
         }
 
-        private static void sendNear(Level level, BlockPos pos, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        public static void sendNear(Level level, BlockPos pos, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return;
             }
-            // 不再按距离筛选玩家：Sable 物理结构（Create: Aeronautics）上的方块坐标是局部坐标，
-            // 和服务端玩家的坐标不在同一空间，距离筛选会把结构上的讲解石漏掉。
-            // 衰减交给客户端声音引擎（LINEAR 衰减 + 传播距离）处理。
+            // 不按距离筛选：Sable 物理结构上的方块坐标是局部坐标，衰减交给客户端声音引擎。
             for (ServerPlayer player : serverLevel.players()) {
                 PacketDistributor.sendToPlayer(player, payload);
             }
         }
 
-        private static void broadcastStop(Level level, BlockPos pos) {
-            if (!(level instanceof ServerLevel serverLevel)) {
-                return;
+        public static void broadcastStop(Level level, BlockPos pos) {
+            sendNear(level, pos, new PlaylistCommandPayload(pos.immutable(), PlaylistCommandPayload.STOP));
+        }
+    }
+
+    /** 贴墙版颂美铃：只能放在墙面上，墙面消失时掉落物品。 */
+    public static final class WallSpeakerBlock extends SpeakerBlock {
+        public WallSpeakerBlock(Properties properties, VoxelShape north, VoxelShape east,
+                                VoxelShape south, VoxelShape west) {
+            super(properties, north, east, south, west);
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            Direction face = context.getClickedFace();
+            if (!face.getAxis().isHorizontal()) {
+                return null;
             }
-            PlaylistCommandPayload payload = new PlaylistCommandPayload(pos.immutable(),
-                    PlaylistCommandPayload.STOP);
-            for (ServerPlayer player : serverLevel.players()) {
-                PacketDistributor.sendToPlayer(player, payload);
+            BlockState state = this.defaultBlockState().setValue(FACING, face);
+            return state.canSurvive(context.getLevel(), context.getClickedPos()) ? state : null;
+        }
+
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            Direction facing = state.getValue(FACING);
+            BlockPos support = pos.relative(facing.getOpposite());
+            return level.getBlockState(support).isFaceSturdy(level, support, facing);
+        }
+
+        @Override
+        protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                         LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+            if (direction == state.getValue(FACING).getOpposite() && !state.canSurvive(level, pos)) {
+                if (level instanceof Level realLevel && !realLevel.isClientSide) {
+                    Block.popResource(realLevel, pos, new ItemStack(SONGMEI_BELL_ITEM.get()));
+                }
+                return Blocks.AIR.defaultBlockState();
             }
+            return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
         }
     }
 }
