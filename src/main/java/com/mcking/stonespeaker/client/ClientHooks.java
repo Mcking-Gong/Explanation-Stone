@@ -25,7 +25,8 @@ public final class ClientHooks {
         SpeakerGuiStatePayload state = ClientSpeakerStates.get(pos);
         String mode = state != null ? state.actionMode() : "open_gui";
         if (Screen.hasControlDown() || player.isCrouching() || "open_gui".equals(mode)) {
-            Minecraft.getInstance().setScreen(new SpeakerScreen(pos));
+            // 由服务端判断锁定权限后再打开界面
+            PacketDistributor.sendToServer(new SpeakerGuiActionPayload(pos, "request_open", ""));
         } else {
             PacketDistributor.sendToServer(new SpeakerGuiActionPayload(pos, "right_click", ""));
         }

@@ -36,7 +36,7 @@
   "screen.explainationstone.speaker.play_mode": "播放模式",
   "screen.explainationstone.speaker.usb_id": "USB #%s",
   "screen.explainationstone.speaker.usb_empty": "未插入 U 盘",
-  "screen.explainationstone.speaker.locked_hint": "已锁定",
+  "screen.explainationstone.speaker.locked_hint": "锁定：仅放置者可打开配置界面",
   "screen.explainationstone.mode.play.list": "列表循环",
   "screen.explainationstone.mode.play.single": "单曲循环",
   "screen.explainationstone.mode.play.shuffle": "随机",
@@ -45,5 +45,6 @@
   "screen.explainationstone.mode.action.toggle_play": "切换播放",
   "screen.explainationstone.mode.action.next": "切歌",
   "screen.explainationstone.mode.action.disabled": "禁用",
-  "screen.explainationstone.usb.name": "编号"
+  "screen.explainationstone.usb.name": "编号",
+  "message.explainationstone.locked": "已锁定：只有放置者可以打开配置界面"
 }

@@ -36,7 +36,7 @@
   "screen.explainationstone.speaker.play_mode": "Play Mode",
   "screen.explainationstone.speaker.usb_id": "USB #%s",
   "screen.explainationstone.speaker.usb_empty": "No USB inserted",
-  "screen.explainationstone.speaker.locked_hint": "Locked",
+  "screen.explainationstone.speaker.locked_hint": "Locked: placer only",
   "screen.explainationstone.mode.play.list": "Loop",
   "screen.explainationstone.mode.play.single": "Single",
   "screen.explainationstone.mode.play.shuffle": "Shuffle",
@@ -45,5 +45,6 @@
   "screen.explainationstone.mode.action.toggle_play": "Pause",
   "screen.explainationstone.mode.action.next": "Next",
   "screen.explainationstone.mode.action.disabled": "Disabled",
-  "screen.explainationstone.usb.name": "ID"
+  "screen.explainationstone.usb.name": "ID",
+  "message.explainationstone.locked": "Locked: only the placer can open this panel"
 }

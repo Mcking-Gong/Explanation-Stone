@@ -48,6 +48,8 @@ public class SpeakerScreen extends Screen {
     private String usbName = "";
     private int scroll = 0;
     private int dragging = -1;
+    private double dragMouseY;
+    private double dragDrawY;
 
     private EditBox nameBox;
     private EditBox usbNameBox;
@@ -187,21 +189,21 @@ public class SpeakerScreen extends Screen {
             this.particleToggle.setOn(this.particles);
         }
         if (this.nameBox != null) {
-            this.nameBox.setEditable(!this.locked);
+            this.nameBox.setEditable(true);
         }
         if (this.usbNameBox != null) {
             this.usbNameBox.setVisible(this.hasUsb);
-            this.usbNameBox.setEditable(this.hasUsb && !this.locked);
+            this.usbNameBox.setEditable(this.hasUsb);
         }
-        this.redstoneBtn.active = !this.locked;
-        this.actionBtn.active = !this.locked;
-        this.playModeBtn.active = !this.locked;
-        this.ejectBtn.active = !this.locked && this.hasUsb;
+        this.redstoneBtn.active = true;
+        this.actionBtn.active = true;
+        this.playModeBtn.active = true;
+        this.ejectBtn.active = this.hasUsb;
         if (this.particleToggle != null) {
-            this.particleToggle.active = !this.locked;
+            this.particleToggle.active = true;
         }
         if (this.volumeSlider != null) {
-            this.volumeSlider.active = !this.locked;
+            this.volumeSlider.active = true;
         }
     }
 
@@ -283,10 +285,12 @@ public class SpeakerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && !this.locked && this.hasUsb && inList(mouseX, mouseY)) {
+        if (button == 0 && this.hasUsb && inList(mouseX, mouseY)) {
             int row = rowAt(mouseY);
             if (row >= 0) {
                 this.dragging = row;
+                this.dragMouseY = mouseY;
+                this.dragDrawY = listTop() + (row - this.scroll) * ROW_H;
                 return true;
             }
         }
@@ -296,6 +300,7 @@ public class SpeakerScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (this.dragging >= 0 && this.dragging < this.playlist.size()) {
+            this.dragMouseY = mouseY;
             int row = rowAt(mouseY);
             if (row >= 0 && row != this.dragging) {
                 String value = this.playlist.remove(this.dragging);
@@ -369,8 +374,14 @@ public class SpeakerScreen extends Screen {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.usb_empty"),
                     px + 16, py + 120, COLOR_TEXT_DIM, false);
         } else {
+            if (this.dragging >= 0) {
+                this.dragDrawY = Mth.lerp(0.45, this.dragDrawY, this.dragMouseY);
+            }
             int end = Math.min(this.playlist.size(), this.scroll + visibleRows());
             for (int i = this.scroll; i < end; i++) {
+                if (i == this.dragging) {
+                    continue;
+                }
                 int y = listTop() + (i - this.scroll) * ROW_H;
                 graphics.fill(px + 12, y, px + 178, y + ROW_H - 1, COLOR_ROW);
                 drawBorder(graphics, px + 12, y, 166, ROW_H - 1, COLOR_ROW_BORDER);
@@ -382,6 +393,18 @@ public class SpeakerScreen extends Screen {
                 graphics.fill(hx, y + 6, hx + 7, y + 7, COLOR_TEXT);
                 graphics.fill(hx, y + 9, hx + 7, y + 10, COLOR_TEXT);
             }
+            // 被拖动的行跟随鼠标
+            if (this.dragging >= 0 && this.dragging < this.playlist.size()) {
+                int y = (int) Mth.clamp(this.dragDrawY, listTop(), listTop() + listHeight() - ROW_H);
+                graphics.fill(px + 12, y - 1, px + 178, y + ROW_H, 0xFF3E8E41);
+                drawBorder(graphics, px + 12, y - 1, 166, ROW_H, COLOR_BORDER);
+                String label = this.font.plainSubstrByWidth(this.playlist.get(this.dragging), 132);
+                graphics.drawString(this.font, label, px + 16, y + 2, COLOR_TEXT, false);
+                int hx = px + 166;
+                graphics.fill(hx, y + 2, hx + 7, y + 3, COLOR_TEXT);
+                graphics.fill(hx, y + 5, hx + 7, y + 6, COLOR_TEXT);
+                graphics.fill(hx, y + 8, hx + 7, y + 9, COLOR_TEXT);
+            }
         }
         // Right column
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.lock"),
@@ -392,7 +415,7 @@ public class SpeakerScreen extends Screen {
                 px + 194, py + 91, COLOR_TEXT, false);
         if (this.locked) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.locked_hint"),
-                    px + 194, py + 146, 0xFFFF6060, false);
+                    px + 194, py + 146, 0xFFFFA040, false);
         }
     }
 
@@ -401,9 +424,7 @@ public class SpeakerScreen extends Screen {
         if (this.nameBox != null) {
             this.name = this.nameBox.getValue().trim();
         }
-        if (!this.locked) {
-            sendApply();
-        }
+        sendApply();
         super.onClose();
     }
 
@@ -431,9 +452,7 @@ public class SpeakerScreen extends Screen {
         public void onRelease(double mouseX, double mouseY) {
             super.onRelease(mouseX, mouseY);
             SpeakerScreen.this.range = currentRange();
-            if (!SpeakerScreen.this.locked) {
-                sendApply();
-            }
+            sendApply();
         }
     }
 

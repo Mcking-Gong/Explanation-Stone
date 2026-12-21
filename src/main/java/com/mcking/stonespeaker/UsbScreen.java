@@ -41,6 +41,8 @@ public class UsbScreen extends Screen {
     private String name;
     private int scroll;
     private int dragging = -1;
+    private double dragMouseY;
+    private double dragDrawY;
 
     public UsbScreen(ItemStack stack) {
         super(Component.translatable("screen.explainationstone.usb"));
@@ -132,6 +134,8 @@ public class UsbScreen extends Screen {
                 boolean handle = mouseX >= px + PANEL_W - 10 - HANDLE_W;
                 if (handle) {
                     this.dragging = row;
+                    this.dragMouseY = mouseY;
+                    this.dragDrawY = listTop() + (row - this.scroll) * ROW_H;
                 } else {
                     String track = this.rows.get(row);
                     if (!this.selected.remove(track)) {
@@ -147,6 +151,7 @@ public class UsbScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (this.dragging >= 0 && this.dragging < this.rows.size()) {
+            this.dragMouseY = mouseY;
             int row = rowAt(mouseY);
             if (row >= 0 && row != this.dragging) {
                 String value = this.rows.remove(this.dragging);
@@ -211,26 +216,42 @@ public class UsbScreen extends Screen {
             return;
         }
         int end = Math.min(this.rows.size(), this.scroll + visibleRows());
+        if (this.dragging >= 0) {
+            this.dragDrawY = Mth.lerp(0.45, this.dragDrawY, this.dragMouseY);
+        }
         for (int i = this.scroll; i < end; i++) {
+            if (i == this.dragging) {
+                continue;
+            }
             int y = listTop() + (i - this.scroll) * ROW_H;
             String track = this.rows.get(i);
             boolean sel = this.selected.contains(track);
-            graphics.fill(px + 12, y, px + PANEL_W - 12, y + ROW_H - 1, COLOR_ROW);
-            drawBorder(graphics, px + 12, y, PANEL_W - 24, ROW_H - 1, COLOR_ROW_BORDER);
-            int bx = px + 16;
-            int by = y + 4;
-            graphics.fill(bx, by, bx + 8, by + 8, 0xFFF0F0F0);
-            drawBorder(graphics, bx, by, 8, 8, 0xFF202020);
-            if (sel) {
-                graphics.fill(bx + 2, by + 3, bx + 4, by + 5, 0xFF208020);
-                graphics.fill(bx + 4, by + 2, bx + 6, by + 4, 0xFF208020);
-            }
-            String label = this.font.plainSubstrByWidth(track, PANEL_W - 64);
-            graphics.drawString(this.font, label, bx + 12, y + 4, COLOR_TEXT, false);
+            // 选中的曲目整格涂满绿色
+            graphics.fill(px + 12, y, px + PANEL_W - 12, y + ROW_H - 1,
+                    sel ? 0xFF3E8E41 : COLOR_ROW);
+            drawBorder(graphics, px + 12, y, PANEL_W - 24, ROW_H - 1,
+                    sel ? 0xFF2A6A2E : COLOR_ROW_BORDER);
+            String label = this.font.plainSubstrByWidth(track, PANEL_W - 48);
+            graphics.drawString(this.font, label, px + 18, y + 4, sel ? 0xFFFFFFFF : COLOR_TEXT, false);
             int hx = px + PANEL_W - 24;
-            graphics.fill(hx, y + 4, hx + 8, y + 5, COLOR_TEXT);
-            graphics.fill(hx, y + 7, hx + 8, y + 8, COLOR_TEXT);
-            graphics.fill(hx, y + 10, hx + 8, y + 11, COLOR_TEXT);
+            graphics.fill(hx, y + 4, hx + 8, y + 5, sel ? 0xFFFFFFFF : COLOR_TEXT);
+            graphics.fill(hx, y + 7, hx + 8, y + 8, sel ? 0xFFFFFFFF : COLOR_TEXT);
+            graphics.fill(hx, y + 10, hx + 8, y + 11, sel ? 0xFFFFFFFF : COLOR_TEXT);
+        }
+        // 被拖动的曲目跟随鼠标
+        if (this.dragging >= 0 && this.dragging < this.rows.size()) {
+            int y = (int) Mth.clamp(this.dragDrawY, listTop(), listTop() + listHeight() - ROW_H);
+            String track = this.rows.get(this.dragging);
+            boolean sel = this.selected.contains(track);
+            graphics.fill(px + 12, y - 1, px + PANEL_W - 12, y + ROW_H,
+                    sel ? 0xFF4CAF50 : 0xFF5A5A66);
+            drawBorder(graphics, px + 12, y - 1, PANEL_W - 24, ROW_H, 0xFF101014);
+            String label = this.font.plainSubstrByWidth(track, PANEL_W - 48);
+            graphics.drawString(this.font, label, px + 18, y + 3, 0xFFFFFFFF, false);
+            int hx = px + PANEL_W - 24;
+            graphics.fill(hx, y + 3, hx + 8, y + 4, 0xFFFFFFFF);
+            graphics.fill(hx, y + 6, hx + 8, y + 7, 0xFFFFFFFF);
+            graphics.fill(hx, y + 9, hx + 8, y + 10, 0xFFFFFFFF);
         }
     }
 

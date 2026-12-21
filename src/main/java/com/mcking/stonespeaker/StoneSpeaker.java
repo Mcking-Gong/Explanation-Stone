@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
@@ -267,15 +268,35 @@ public final class StoneSpeaker {
                 return;
             }
             switch (payload.action()) {
-                case "request" -> SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                case "request" -> {
+                    if (SpeakerBlock.canConfigure(speaker, player)) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                    }
+                }
+                case "request_open" -> {
+                    if (SpeakerBlock.canConfigure(speaker, player)) {
+                        SpeakerBlock.sendGuiState(player, pos, speaker, true);
+                    } else {
+                        player.displayClientMessage(
+                                Component.translatable("message.explainationstone.locked"), true);
+                    }
+                }
                 case "right_click" -> {
                     if ("open_gui".equals(speaker.getActionMode())) {
-                        SpeakerBlock.sendGuiState(player, pos, speaker, true);
+                        if (SpeakerBlock.canConfigure(speaker, player)) {
+                            SpeakerBlock.sendGuiState(player, pos, speaker, true);
+                        } else {
+                            player.displayClientMessage(
+                                    Component.translatable("message.explainationstone.locked"), true);
+                        }
                     } else {
                         SpeakerBlock.executeMode(player.level(), pos, speaker, speaker.getActionMode());
                     }
                 }
                 case "apply" -> {
+                    if (!SpeakerBlock.canConfigure(speaker, player)) {
+                        return;
+                    }
                     String[] parts = payload.value().split("\n", -1);
                     if (parts.length >= 7) {
                         String name = parts[0].trim();
@@ -307,7 +328,10 @@ public final class StoneSpeaker {
                     }
                 }
                 case "eject" -> {
-                    if (speaker.isLocked() || !speaker.hasUsb()) {
+                    if (!SpeakerBlock.canConfigure(speaker, player)) {
+                        return;
+                    }
+                    if (!speaker.hasUsb()) {
                         SpeakerBlock.sendGuiState(player, pos, speaker, false);
                         return;
                     }
@@ -327,8 +351,7 @@ public final class StoneSpeaker {
                     SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
                 }
                 case "playlist" -> {
-                    if (speaker.isLocked()) {
-                        SpeakerBlock.sendGuiState(player, pos, speaker, false);
+                    if (!SpeakerBlock.canConfigure(speaker, player)) {
                         return;
                     }
                     speaker.setTracks(parseList(payload.value()));
@@ -399,16 +422,16 @@ public final class StoneSpeaker {
                 11.12 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         public static final VoxelShape SONGMEI_WALL_SHAPE_NORTH = Shapes.box(
-                2.9 / 16.0, 0.0, 8.32 / 16.0,
+                2.9 / 16.0, 0.0, 8.64 / 16.0,
                 13.1 / 16.0, 12.55 / 16.0, 16.0 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_EAST = Shapes.box(
                 0.0, 0.0, 2.9 / 16.0,
-                7.68 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
+                7.36 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_SOUTH = Shapes.box(
                 2.9 / 16.0, 0.0, 0.0,
-                13.1 / 16.0, 12.55 / 16.0, 7.68 / 16.0);
+                13.1 / 16.0, 12.55 / 16.0, 7.36 / 16.0);
         public static final VoxelShape SONGMEI_WALL_SHAPE_WEST = Shapes.box(
-                8.32 / 16.0, 0.0, 2.9 / 16.0,
+                8.64 / 16.0, 0.0, 2.9 / 16.0,
                 16.0 / 16.0, 12.55 / 16.0, 13.1 / 16.0);
 
         private final VoxelShape shapeNorth;
@@ -468,13 +491,28 @@ public final class StoneSpeaker {
             return new SpeakerBlockEntity(pos, state);
         }
 
+        @Override
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (!level.isClientSide && placer instanceof Player player
+                    && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
+                speaker.setOwner(player.getUUID().toString());
+            }
+        }
+
+        /** 锁定后只有放置者可以打开配置界面、插拔/修改 U 盘。 */
+        public static boolean canConfigure(SpeakerBlockEntity speaker, Player player) {
+            return !speaker.isLocked() || speaker.getOwner().isEmpty()
+                    || speaker.getOwner().equals(player.getUUID().toString());
+        }
+
         /** 拿 U 盘右键：把 U 盘插入方块（消耗物品，保存歌单并显示在界面的 USB 栏）。 */
         @Override
         protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                   Player player, InteractionHand hand, BlockHitResult hitResult) {
             if (stack.getItem() instanceof UsbDriveItem) {
                 if (!level.isClientSide && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
-                    if (speaker.isLocked()) {
+                    if (!SpeakerBlock.canConfigure(speaker, player)) {
                         return ItemInteractionResult.sidedSuccess(false);
                     }
                     List<String> tracks = ModComponents.getPlaylist(stack);
