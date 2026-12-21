@@ -14,15 +14,10 @@ public class SongmeiBellItem extends BlockItem {
     @Override
     protected BlockState getPlacementState(BlockPlaceContext context) {
         Direction face = context.getClickedFace();
-        System.out.println("[ES] SongmeiBell getPlacementState face=" + face + " pos=" + context.getClickedPos()
-                + " replacing=" + context.replacingClickedOnBlock() + " client=" + context.getLevel().isClientSide);
         if (face.getAxis().isHorizontal() && !context.replacingClickedOnBlock()) {
             BlockState wall = StoneSpeaker.SONGMEI_BELL_WALL.get().defaultBlockState()
                     .setValue(StoneSpeaker.SpeakerBlock.FACING, face);
-            boolean ok = wall.canSurvive(context.getLevel(), context.getClickedPos());
-            System.out.println("[ES] wall support ok=" + ok + " support="
-                    + context.getLevel().getBlockState(context.getClickedPos().relative(face.getOpposite())));
-            if (ok) {
+            if (wall.canSurvive(context.getLevel(), context.getClickedPos())) {
                 return wall;
             }
         }
@@ -33,9 +28,7 @@ public class SongmeiBellItem extends BlockItem {
     protected boolean canPlace(BlockPlaceContext context, BlockState state) {
         // 贴墙版允许玩家站得很近时也能放置（否则会被实体阻挡检查拦住）
         if (state.is(StoneSpeaker.SONGMEI_BELL_WALL.get())) {
-            boolean ok = state.canSurvive(context.getLevel(), context.getClickedPos());
-            System.out.println("[ES] wall canPlace survive=" + ok);
-            return ok;
+            return state.canSurvive(context.getLevel(), context.getClickedPos());
         }
         return super.canPlace(context, state);
     }
