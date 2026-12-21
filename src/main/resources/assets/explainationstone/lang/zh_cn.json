@@ -46,5 +46,7 @@
   "screen.explainationstone.mode.action.next": "切歌",
   "screen.explainationstone.mode.action.disabled": "禁用",
   "screen.explainationstone.usb.name": "编号",
-  "message.explainationstone.locked": "已锁定：只有放置者可以打开配置界面"
+  "message.explainationstone.locked": "已锁定：只有放置者可以打开配置界面",
+  "screen.explainationstone.speaker.owner": "所有者：%s",
+  "screen.explainationstone.speaker.no_songs": "没有歌曲"
 }

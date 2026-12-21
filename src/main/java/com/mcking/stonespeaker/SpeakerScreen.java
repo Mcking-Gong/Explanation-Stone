@@ -3,6 +3,7 @@ package com.mcking.stonespeaker;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mcking.stonespeaker.client.ClientPlayback;
 import com.mcking.stonespeaker.client.ClientSpeakerStates;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,6 +47,7 @@ public class SpeakerScreen extends Screen {
     private boolean particles = true;
     private boolean hasUsb = false;
     private String usbName = "";
+    private String ownerName = "";
     private int scroll = 0;
     private int dragging = -1;
     private double dragMouseY;
@@ -162,7 +164,7 @@ public class SpeakerScreen extends Screen {
         this.prevBtn = Button.builder(Component.literal("|<"), b -> sendAction("transport", "prev"))
                 .bounds(px + 196, py + 116, 34, 20).build();
         this.addRenderableWidget(this.prevBtn);
-        this.pauseBtn = Button.builder(Component.literal("||"), b -> sendAction("transport", "toggle"))
+        this.pauseBtn = Button.builder(Component.empty(), b -> sendAction("transport", "toggle"))
                 .bounds(px + 234, py + 116, 34, 20).build();
         this.addRenderableWidget(this.pauseBtn);
         this.nextBtn = Button.builder(Component.literal(">|"), b -> sendAction("transport", "next"))
@@ -239,6 +241,7 @@ public class SpeakerScreen extends Screen {
         this.particles = payload.particles();
         this.hasUsb = payload.hasUsb();
         this.usbName = payload.usbName() == null ? "" : payload.usbName();
+        this.ownerName = payload.ownerName() == null ? "" : payload.ownerName();
         int maxScroll = Math.max(0, this.playlist.size() - visibleRows());
         if (this.scroll > maxScroll) {
             this.scroll = maxScroll;
@@ -371,7 +374,10 @@ public class SpeakerScreen extends Screen {
         }
         // playlist rows
         if (this.playlist.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.usb_empty"),
+            graphics.drawString(this.font,
+                    Component.translatable(this.hasUsb
+                            ? "screen.explainationstone.speaker.no_songs"
+                            : "screen.explainationstone.speaker.usb_empty"),
                     px + 16, py + 120, COLOR_TEXT_DIM, false);
         } else {
             if (this.dragging >= 0) {
@@ -413,9 +419,26 @@ public class SpeakerScreen extends Screen {
                 px + 194, py + 39, COLOR_TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.play_mode"),
                 px + 194, py + 91, COLOR_TEXT, false);
+        // 播放/暂停按钮图标：播放时显示两条竖线，否则显示三角形
+        boolean showPause = ClientPlayback.isPlayingAt(this.pos) && !ClientPlayback.isPausedAt(this.pos);
+        int cx = px + 251;
+        int cy = py + 126;
+        int icon = 0xFF202020;
+        if (showPause) {
+            graphics.fill(cx - 4, cy - 5, cx - 1, cy + 5, icon);
+            graphics.fill(cx + 1, cy - 5, cx + 4, cy + 5, icon);
+        } else {
+            for (int i = 0; i < 5; i++) {
+                graphics.fill(cx - 4 + i, cy - 5 + i, cx - 3 + i, cy + 6 - i, icon);
+            }
+        }
+        graphics.drawString(this.font,
+                Component.translatable("screen.explainationstone.speaker.owner",
+                        this.ownerName.isEmpty() ? "-" : this.ownerName),
+                px + 194, py + 146, COLOR_TEXT_DIM, false);
         if (this.locked) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.locked_hint"),
-                    px + 194, py + 146, 0xFFFFA040, false);
+                    px + 194, py + 158, 0xFFFFA040, false);
         }
     }
 

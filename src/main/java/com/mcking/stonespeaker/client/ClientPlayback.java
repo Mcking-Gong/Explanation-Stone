@@ -40,6 +40,16 @@ public final class ClientPlayback {
     private ClientPlayback() {
     }
 
+    public static boolean isPlayingAt(BlockPos pos) {
+        Playing playing = PLAYING.get(pos);
+        return playing != null && !playing.closed;
+    }
+
+    public static boolean isPausedAt(BlockPos pos) {
+        Playing playing = PLAYING.get(pos);
+        return playing != null && playing.paused;
+    }
+
     public record Config(List<String> tracks, String playMode, int range, boolean particles) {
     }
 

@@ -335,15 +335,6 @@ public final class StoneSpeaker {
                         SpeakerBlock.sendGuiState(player, pos, speaker, false);
                         return;
                     }
-                    ItemStack usb = new ItemStack(USB_DRIVE.get());
-                    ModComponents.setPlaylist(usb, speaker.getTracks());
-                    if (!speaker.getUsbName().isEmpty()) {
-                        usb.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                                Component.literal(speaker.getUsbName()));
-                    }
-                    if (!player.getInventory().add(usb)) {
-                        player.drop(usb, false);
-                    }
                     speaker.clearUsb();
                     speaker.setPlaying(false);
                     SpeakerBlock.sendCommand(player.level(), pos, PlaylistCommandPayload.STOP);
@@ -497,6 +488,10 @@ public final class StoneSpeaker {
             if (!level.isClientSide && placer instanceof Player player
                     && level.getBlockEntity(pos) instanceof SpeakerBlockEntity speaker) {
                 speaker.setOwner(player.getUUID().toString());
+                speaker.setOwnerName(player.getName().getString());
+                if (speaker.getCustomName().isEmpty() && level instanceof ServerLevel serverLevel) {
+                    speaker.setCustomName(String.valueOf(SpeakerNumberData.get(serverLevel).nextNumber()));
+                }
             }
         }
 
@@ -518,9 +513,6 @@ public final class StoneSpeaker {
                     List<String> tracks = ModComponents.getPlaylist(stack);
                     speaker.setUsb(tracks, stack.getHoverName().getString());
                     speaker.setPlaying(false);
-                    if (!player.isCreative()) {
-                        stack.shrink(1);
-                    }
                     SpeakerBlock.sendCommand(level, pos, PlaylistCommandPayload.STOP);
                     SpeakerBlock.syncState(level, pos, speaker);
                     SpeakerBlock.broadcastGuiState(level, pos, speaker);
@@ -620,7 +612,8 @@ public final class StoneSpeaker {
             return new SpeakerGuiStatePayload(pos.immutable(), titleKey,
                     speaker.getCustomName(), String.join("\n", speaker.getTracks()), speaker.getPlayMode(),
                     speaker.getActionMode(), speaker.getRedstoneMode(), speaker.getRange(),
-                    speaker.isLocked(), speaker.hasParticles(), speaker.hasUsb(), speaker.getUsbName(), open);
+                    speaker.isLocked(), speaker.hasParticles(), speaker.hasUsb(), speaker.getUsbName(),
+                    speaker.getOwnerName(), open);
         }
 
         public static void broadcastGuiState(Level level, BlockPos pos, SpeakerBlockEntity speaker) {

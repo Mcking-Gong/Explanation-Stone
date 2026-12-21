@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 public record SpeakerGuiStatePayload(BlockPos pos, String titleKey, String name, String tracks,
                                      String playMode, String actionMode, String redstoneMode,
                                      int range, boolean locked, boolean particles, boolean hasUsb,
-                                     String usbName, boolean open) implements CustomPacketPayload {
+                                     String usbName, String ownerName, boolean open) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<SpeakerGuiStatePayload> TYPE =
             new CustomPacketPayload.Type<>(
                     ResourceLocation.fromNamespaceAndPath(StoneSpeaker.MODID, "speaker_gui_state"));
@@ -29,11 +29,12 @@ public record SpeakerGuiStatePayload(BlockPos pos, String titleKey, String name,
                 buf.writeBoolean(payload.particles());
                 buf.writeBoolean(payload.hasUsb());
                 buf.writeUtf(payload.usbName());
+                buf.writeUtf(payload.ownerName());
                 buf.writeBoolean(payload.open());
             }, buf -> new SpeakerGuiStatePayload(buf.readBlockPos(), buf.readUtf(), buf.readUtf(),
                     buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readVarInt(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(),
-                    buf.readBoolean()));
+                    buf.readUtf(), buf.readBoolean()));
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

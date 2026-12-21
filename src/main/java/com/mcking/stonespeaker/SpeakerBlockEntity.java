@@ -22,6 +22,7 @@ public class SpeakerBlockEntity extends BlockEntity {
     private String usbName = "";
     private boolean hasUsb = false;
     private String owner = "";
+    private String ownerName = "";
     private boolean playing = false;
     private boolean paused = false;
 
@@ -78,6 +79,15 @@ public class SpeakerBlockEntity extends BlockEntity {
         this.setChanged();
     }
 
+    public String getOwnerName() {
+        return ownerName;
+    }
+
+    public void setOwnerName(String ownerName) {
+        this.ownerName = ownerName == null ? "" : ownerName;
+        this.setChanged();
+    }
+
     public boolean isPlaying() {
         return playing;
     }
@@ -88,6 +98,11 @@ public class SpeakerBlockEntity extends BlockEntity {
 
     public void setTracks(List<String> newTracks) {
         this.tracks = List.copyOf(newTracks);
+        this.setChanged();
+    }
+
+    public void setCustomName(String name) {
+        this.customName = name == null ? "" : name;
         this.setChanged();
     }
 
@@ -151,6 +166,7 @@ public class SpeakerBlockEntity extends BlockEntity {
         tag.putString("UsbName", this.usbName);
         tag.putBoolean("HasUsb", this.hasUsb);
         tag.putString("Owner", this.owner);
+        tag.putString("OwnerName", this.ownerName);
         tag.putBoolean("GuiV2", true);
     }
 
@@ -178,6 +194,7 @@ public class SpeakerBlockEntity extends BlockEntity {
             this.usbName = tag.getString("UsbName");
             this.hasUsb = tag.getBoolean("HasUsb");
             this.owner = tag.getString("Owner");
+            this.ownerName = tag.getString("OwnerName");
         } else {
             // 旧版本数据迁移：右键改为打开界面
             this.actionMode = "open_gui";
@@ -187,6 +204,7 @@ public class SpeakerBlockEntity extends BlockEntity {
             this.usbName = "";
             this.hasUsb = false;
             this.owner = "";
+            this.ownerName = "";
         }
     }
 }
