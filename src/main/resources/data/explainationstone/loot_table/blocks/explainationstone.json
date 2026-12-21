@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "explainationstone:stone_speaker"
+          "name": "explainationstone:explainationstone"
         }
       ],
       "conditions": [

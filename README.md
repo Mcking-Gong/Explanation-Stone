@@ -28,7 +28,7 @@ NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘�
 ## 构建
 
 ```bash
-gradlew build      # 产物 build/libs/explainationstone-1.1.0.jar
+gradlew build      # 产物 build/libs/explainationstone-2.0.0.jar
 gradlew runClient  # 开发客户端
 ```
 

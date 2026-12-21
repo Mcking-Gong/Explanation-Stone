@@ -83,7 +83,7 @@ public final class StoneSpeaker {
 
     // 讲解石
     public static final DeferredBlock<SpeakerBlock> STONE_SPEAKER = BLOCKS.register(
-            "stone_speaker",
+            "explainationstone",
             () -> new SpeakerBlock(BlockBehaviour.Properties.of()
                     .strength(1.5F, 6.0F)
                     .sound(SoundType.STONE)
@@ -91,12 +91,12 @@ public final class StoneSpeaker {
     );
 
     public static final DeferredItem<BlockItem> STONE_SPEAKER_ITEM =
-            ITEMS.register("stone_speaker",
+            ITEMS.register("explainationstone",
                     () -> new BlockItem(STONE_SPEAKER.get(), new Item.Properties()));
 
     // 颂美铃：壁挂式音箱，功能和讲解石一样
     public static final DeferredBlock<SpeakerBlock> SONGMEI_BELL = BLOCKS.register(
-            "songmei_bell",
+            "songmeibell",
             () -> new SpeakerBlock(BlockBehaviour.Properties.of()
                     .strength(1.5F, 6.0F)
                     .sound(SoundType.METAL)
@@ -106,12 +106,12 @@ public final class StoneSpeaker {
     );
 
     public static final DeferredItem<BlockItem> SONGMEI_BELL_ITEM =
-            ITEMS.register("songmei_bell",
+            ITEMS.register("songmeibell",
                     () -> new SongmeiBellItem(new Item.Properties()));
 
     // 贴墙版颂美铃（由颂美铃物品点墙放置）
     public static final DeferredBlock<WallSpeakerBlock> SONGMEI_BELL_WALL = BLOCKS.register(
-            "songmei_bell_wall",
+            "songmeibell_wall",
             () -> new WallSpeakerBlock(BlockBehaviour.Properties.of()
                     .strength(1.5F, 6.0F)
                     .sound(SoundType.METAL)
@@ -121,14 +121,14 @@ public final class StoneSpeaker {
     );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpeakerBlockEntity>> SPEAKER_BE =
-            BLOCK_ENTITIES.register("stone_speaker",
+            BLOCK_ENTITIES.register("explainationstone",
                     () -> BlockEntityType.Builder.of(SpeakerBlockEntity::new,
                             STONE_SPEAKER.get(), SONGMEI_BELL.get(), SONGMEI_BELL_WALL.get())
                             .build(null));
 
     // U 盘
     public static final DeferredItem<UsbDriveItem> USB_DRIVE = ITEMS.register(
-            "usb_drive",
+            "usb",
             () -> new UsbDriveItem(new Item.Properties().stacksTo(1)));
 
     // 原石铠：防御 2/5/4/1，耐久倍率 12，用圆石修复
@@ -224,12 +224,7 @@ public final class StoneSpeaker {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof UsbDriveItem) {
                     ModComponents.setPlaylist(stack, tracks);
-                    if (name.isEmpty()) {
-                        stack.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-                    } else {
-                        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                                Component.literal(name));
-                    }
+                    UsbDriveItem.applyNumber(stack, name);
                     break;
                 }
             }
@@ -322,6 +317,7 @@ public final class StoneSpeaker {
                                 usbName = usbName.substring(0, 32);
                             }
                             speaker.setUsbName(usbName);
+                            UsbDriveItem.renameMatching(player, speaker.getTracks(), usbName);
                         }
                         SpeakerBlock.syncState(player.level(), pos, speaker);
                         SpeakerBlock.broadcastGuiState(player.level(), pos, speaker);
@@ -517,7 +513,11 @@ public final class StoneSpeaker {
                         return ItemInteractionResult.sidedSuccess(false);
                     }
                     List<String> tracks = ModComponents.getPlaylist(stack);
-                    speaker.setUsb(tracks, stack.getHoverName().getString());
+                    String usbNumber = stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
+                            ? UsbDriveItem.numberFromComponent(
+                                    stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME))
+                            : "";
+                    speaker.setUsb(tracks, usbNumber);
                     speaker.setPlaying(false);
                     SpeakerBlock.sendCommand(level, pos, PlaylistCommandPayload.STOP);
                     SpeakerBlock.syncState(level, pos, speaker);

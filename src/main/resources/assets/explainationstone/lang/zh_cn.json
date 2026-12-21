@@ -1,10 +1,8 @@
 {
-  "block.explainationstone.stone_speaker": "讲解石",
   "item.explainationstone.raw_stone_helmet": "原石头盔",
   "item.explainationstone.raw_stone_chestplate": "原石铠",
   "item.explainationstone.raw_stone_leggings": "原石护腿",
   "item.explainationstone.raw_stone_boots": "原石靴子",
-  "item.explainationstone.usb_drive": "U 盘",
   "screen.explainationstone.usb": "U 盘音乐库",
   "screen.explainationstone.usb.empty": "把 .ogg 文件放进 config/explainationstone/music/",
   "screen.explainationstone.usb.more": "还有 %s 首未显示（只显示前 10 首）",
@@ -23,9 +21,7 @@
   "screen.explainationstone.usb.mode.action.next": "切歌",
   "screen.explainationstone.usb.mode.action.disabled": "禁用",
   "screen.explainationstone.usb.range": "距离：%s",
-  "block.explainationstone.songmei_bell": "颂美铃",
   "pack.explainationstone.music": "讲解石音乐",
-  "block.explainationstone.songmei_bell_wall": "颂美铃（壁挂）",
   "screen.explainationstone.speaker": "讲台",
   "screen.explainationstone.speaker.name": "编号",
   "screen.explainationstone.speaker.redstone": "红石模式",
@@ -34,8 +30,8 @@
   "screen.explainationstone.speaker.particles": "粒子效果",
   "screen.explainationstone.speaker.volume": "音量:%s",
   "screen.explainationstone.speaker.play_mode": "播放模式",
-  "screen.explainationstone.speaker.usb_id": "USB #%s",
-  "screen.explainationstone.speaker.usb_empty": "未插入 U 盘",
+  "screen.explainationstone.speaker.usb_id": "U盘#%s",
+  "screen.explainationstone.speaker.usb_empty": "未插入U盘",
   "screen.explainationstone.speaker.locked_hint": "锁定：仅放置者可打开配置界面",
   "screen.explainationstone.mode.play.list": "列表循环",
   "screen.explainationstone.mode.play.single": "单曲循环",
@@ -48,5 +44,10 @@
   "screen.explainationstone.usb.name": "编号",
   "message.explainationstone.locked": "已锁定：只有放置者可以打开配置界面",
   "screen.explainationstone.speaker.owner": "所有者：%s",
-  "screen.explainationstone.speaker.no_songs": "没有歌曲"
+  "screen.explainationstone.speaker.no_songs": "没有歌曲",
+  "block.explainationstone.explainationstone": "讲解石",
+  "block.explainationstone.songmeibell": "颂美铃",
+  "block.explainationstone.songmeibell_wall": "颂美铃（壁挂）",
+  "item.explainationstone.usb": "U盘",
+  "screen.explainationstone.usb_prefix": "U盘#"
 }

@@ -48,7 +48,7 @@ public class UsbScreen extends Screen {
         super(Component.translatable("screen.explainationstone.usb"));
         this.stack = stack;
         Component custom = stack.get(DataComponents.CUSTOM_NAME);
-        this.name = custom != null ? custom.getString() : "";
+        this.name = custom != null ? UsbDriveItem.stripPrefix(custom.getString()) : "";
         List<String> playlist = ModComponents.getPlaylist(stack);
         this.selected.addAll(playlist);
         List<String> available = new ArrayList<>(UsbLibrary.listTracks());
@@ -205,7 +205,8 @@ public class UsbScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int px = panelLeft();
         int py = panelTop();
-        graphics.drawString(this.font, "USB #", px + 10, py + 10, COLOR_TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb_prefix"),
+                px + 10, py + 10, COLOR_TEXT, false);
         if (this.nameBox != null && this.nameBox.getValue().isEmpty() && !this.nameBox.isFocused()) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb.name"),
                     px + 47, py + 10, COLOR_TEXT_DIM, true);

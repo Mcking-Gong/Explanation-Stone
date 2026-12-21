@@ -1,10 +1,8 @@
 {
-  "block.explainationstone.stone_speaker": "Explanation Stone",
   "item.explainationstone.raw_stone_helmet": "Raw Stone Helmet",
   "item.explainationstone.raw_stone_chestplate": "Raw Stone Armor",
   "item.explainationstone.raw_stone_leggings": "Raw Stone Leggings",
   "item.explainationstone.raw_stone_boots": "Raw Stone Boots",
-  "item.explainationstone.usb_drive": "USB Drive",
   "screen.explainationstone.usb": "USB Music Library",
   "screen.explainationstone.usb.empty": "Put .ogg files into config/explainationstone/music/",
   "screen.explainationstone.usb.more": "+%s more tracks (showing first 10)",
@@ -23,9 +21,7 @@
   "screen.explainationstone.usb.mode.action.next": "Next",
   "screen.explainationstone.usb.mode.action.disabled": "Disabled",
   "screen.explainationstone.usb.range": "Range: %s",
-  "block.explainationstone.songmei_bell": "Praise Bell",
   "pack.explainationstone.music": "Explanation Stone Music",
-  "block.explainationstone.songmei_bell_wall": "Songmei Bell (Wall)",
   "screen.explainationstone.speaker": "Speaker Panel",
   "screen.explainationstone.speaker.name": "ID",
   "screen.explainationstone.speaker.redstone": "Redstone Mode",
@@ -48,5 +44,10 @@
   "screen.explainationstone.usb.name": "ID",
   "message.explainationstone.locked": "Locked: only the placer can open this panel",
   "screen.explainationstone.speaker.owner": "Owner: %s",
-  "screen.explainationstone.speaker.no_songs": "No songs"
+  "screen.explainationstone.speaker.no_songs": "No songs",
+  "block.explainationstone.explainationstone": "Explanation Stone",
+  "block.explainationstone.songmeibell": "Praise Bell",
+  "block.explainationstone.songmeibell_wall": "Praise Bell (Wall)",
+  "item.explainationstone.usb": "USB Drive",
+  "screen.explainationstone.usb_prefix": "USB #"
 }

@@ -244,7 +244,7 @@ public class SpeakerScreen extends Screen {
         this.locked = payload.locked();
         this.particles = payload.particles();
         this.hasUsb = payload.hasUsb();
-        this.usbName = payload.usbName() == null ? "" : payload.usbName();
+        this.usbName = UsbDriveItem.stripPrefix(payload.usbName());
         this.ownerName = payload.ownerName() == null ? "" : payload.ownerName();
         int maxScroll = Math.max(0, this.playlist.size() - visibleRows());
         if (this.scroll > maxScroll) {
@@ -371,7 +371,8 @@ public class SpeakerScreen extends Screen {
         graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.action"),
                 px + 10, py + 57, COLOR_TEXT, false);
         // USB header
-        graphics.drawString(this.font, "USB #", px + 12, py + 84, COLOR_TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.explainationstone.usb_prefix"),
+                px + 12, py + 84, COLOR_TEXT, false);
         if (!this.hasUsb) {
             graphics.drawString(this.font, Component.translatable("screen.explainationstone.speaker.usb_empty"),
                     px + 46, py + 84, COLOR_TEXT_DIM, false);

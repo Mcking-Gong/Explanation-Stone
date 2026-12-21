@@ -1,6 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
+  "category": "building",
   "pattern": [
     "XXX",
     "XNX",
@@ -8,7 +8,7 @@
   ],
   "key": {
     "X": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:cobblestone"
     },
     "N": {
       "item": "minecraft:note_block"
@@ -18,7 +18,7 @@
     }
   },
   "result": {
-    "id": "explainationstone:songmei_bell",
+    "id": "explainationstone:explainationstone",
     "count": 1
   }
 }

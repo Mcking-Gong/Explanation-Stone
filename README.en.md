@@ -28,7 +28,7 @@ A NeoForge 1.21.1 mod: a stone that plays music, a USB drive that stores playlis
 ## Build
 
 ```bash
-gradlew build      # output: build/libs/explainationstone-1.1.0.jar
+gradlew build      # output: build/libs/explainationstone-2.0.0.jar
 gradlew runClient  # dev client
 ```
 
