@@ -23,5 +23,6 @@
   "screen.explainationstone.usb.mode.action.next": "切歌",
   "screen.explainationstone.usb.mode.action.disabled": "禁用",
   "screen.explainationstone.usb.range": "距离：%s",
-  "block.explainationstone.songmei_bell": "颂美铃"
+  "block.explainationstone.songmei_bell": "颂美铃",
+  "pack.explainationstone.music": "讲解石音乐"
 }

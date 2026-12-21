@@ -1,36 +1,40 @@
 package com.mcking.stonespeaker.client;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.file.Path;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.FloatControl;
-
 import com.mcking.stonespeaker.PlaylistCommandPayload;
+import com.mcking.stonespeaker.StoneSpeaker;
 import com.mcking.stonespeaker.UsbLibrary;
 
+import com.mojang.blaze3d.audio.Channel;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.ChannelAccess;
+import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.valueproviders.ConstantFloat;
+import net.minecraft.sounds.SoundSource;
 
 /**
- * 客户端播放：按方块坐标维护歌单与播放实例，支持列表循环 / 单曲循环 / 随机、
- * 暂停恢复、切歌与距离衰减。
+ * 客户端播放：声音交给 Minecraft 自己的声音引擎（唱片机同款 OpenAL 管线），
+ * 位置在方块中心、LINEAR 衰减，音量 = 传播距离 / 16。
+ * 这样 Sable（Create: Aeronautics）的音效 mixin 会自动把物理结构上的声音
+ * 转换到世界坐标并跟随结构移动。
  */
 public final class ClientPlayback {
     private static final Map<BlockPos, Config> CONFIGS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, Playing> PLAYING = new ConcurrentHashMap<>();
-    private static final double RANGE = 64.0;
     private static final Random RANDOM = new Random();
+    private static final int ATTENUATION_DISTANCE = 16;
 
     private ClientPlayback() {
     }
@@ -87,13 +91,17 @@ public final class ClientPlayback {
     }
 
     public static void tick() {
+        boolean gamePaused = Minecraft.getInstance().isPaused();
         for (Map.Entry<BlockPos, Playing> entry : List.copyOf(PLAYING.entrySet())) {
-            Playing playing = entry.getValue();
-            playing.updateGain();
-            if (playing.isFinished()) {
-                playing.onEnd();
-            }
+            entry.getValue().tick(gamePaused);
         }
+    }
+
+    public static void stopAll() {
+        for (Playing playing : List.copyOf(PLAYING.values())) {
+            playing.close();
+        }
+        PLAYING.clear();
     }
 
     private static List<String> parseTracks(String raw) {
@@ -108,10 +116,73 @@ public final class ClientPlayback {
         return tracks;
     }
 
-    private static double distanceTo(BlockPos pos) {
-        Vec3 listener = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        return Math.sqrt(listener.distanceToSqr(
-                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+    private static SoundEngine soundEngine() {
+        try {
+            Field soundManagerEngine = SoundManagerFieldHolder.ENGINE;
+            if (soundManagerEngine == null) {
+                return null;
+            }
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft == null) {
+                return null;
+            }
+            return (SoundEngine) soundManagerEngine.get(minecraft.getSoundManager());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static final class SoundManagerFieldHolder {
+        static final Field ENGINE;
+        static final Field INSTANCE_TO_CHANNEL;
+
+        static {
+            Field engine = null;
+            Field map = null;
+            try {
+                engine = Class.forName("net.minecraft.client.sounds.SoundManager")
+                        .getDeclaredField("soundEngine");
+                engine.setAccessible(true);
+                map = SoundEngine.class.getDeclaredField("instanceToChannel");
+                map.setAccessible(true);
+            } catch (Throwable ignored) {
+            }
+            ENGINE = engine;
+            INSTANCE_TO_CHANNEL = map;
+        }
+    }
+
+    /** Sable 会把播放实例包一层 MovingSoundInstanceDelegate，映射表的 key 是那层 delegate。 */
+    private static Object channelKey(SoundInstance instance) {
+        try {
+            Method getDelegate = instance.getClass().getMethod("getDelegate");
+            Object delegate = getDelegate.invoke(instance);
+            if (delegate != null) {
+                return delegate;
+            }
+        } catch (Throwable ignored) {
+        }
+        return instance;
+    }
+
+    private static ChannelAccess.ChannelHandle findHandle(SoundInstance instance) {
+        try {
+            SoundEngine engine = soundEngine();
+            Field mapField = SoundManagerFieldHolder.INSTANCE_TO_CHANNEL;
+            if (engine == null || mapField == null) {
+                return null;
+            }
+            Map<?, ?> map = (Map<?, ?>) mapField.get(engine);
+            Object handle = map.get(channelKey(instance));
+            if (handle == null) {
+                handle = map.get(instance);
+            }
+            if (handle instanceof ChannelAccess.ChannelHandle channelHandle) {
+                return channelHandle;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static final class Playing {
@@ -120,9 +191,11 @@ public final class ClientPlayback {
         private String playMode;
         private int range;
         private int index;
-        private int generation;
-        private Clip clip;
+        private TrackSoundInstance instance;
+        private double elapsed;
+        private double duration;
         private boolean paused;
+        private boolean fallbackPaused;
         private boolean closed;
 
         private Playing(BlockPos pos, Config config) {
@@ -132,6 +205,10 @@ public final class ClientPlayback {
             this.range = config.range();
         }
 
+        private float volume() {
+            return Math.max(0.0625F, this.range / (float) ATTENUATION_DISTANCE);
+        }
+
         private void updateConfig(Config config) {
             this.tracks = config.tracks();
             this.playMode = config.playMode();
@@ -139,16 +216,18 @@ public final class ClientPlayback {
             if (this.index >= this.tracks.size()) {
                 this.index = 0;
             }
+            if (this.instance != null) {
+                this.instance.setTrackVolume(volume());
+            }
         }
 
         private void play() {
             if (this.closed || this.tracks.isEmpty()) {
                 return;
             }
-            if (this.clip != null) {
+            if (this.instance != null) {
                 if (this.paused) {
-                    this.clip.start();
-                    this.paused = false;
+                    resume();
                 }
                 return;
             }
@@ -157,16 +236,45 @@ public final class ClientPlayback {
         }
 
         private void togglePause() {
-            if (this.clip == null) {
+            if (this.instance == null) {
                 play();
                 return;
             }
-            if (this.clip.isRunning()) {
-                this.clip.stop();
-                this.paused = true;
+            if (this.paused) {
+                resume();
             } else {
-                this.clip.start();
+                pause();
+            }
+        }
+
+        private void pause() {
+            ChannelAccess.ChannelHandle handle = findHandle(this.instance);
+            if (handle != null) {
+                handle.execute(Channel::pause);
+                this.paused = true;
+                this.fallbackPaused = false;
+            } else {
+                // 没有拿到通道：降级为停止，继续时从当前曲目开头重播
+                stopSound();
+                this.paused = true;
+                this.fallbackPaused = true;
+            }
+        }
+
+        private void resume() {
+            if (this.fallbackPaused || this.instance == null) {
                 this.paused = false;
+                this.fallbackPaused = false;
+                startIndex(this.index);
+                return;
+            }
+            ChannelAccess.ChannelHandle handle = findHandle(this.instance);
+            if (handle != null) {
+                handle.execute(Channel::unpause);
+                this.paused = false;
+            } else {
+                this.paused = false;
+                startIndex(this.index);
             }
         }
 
@@ -178,7 +286,7 @@ public final class ClientPlayback {
         }
 
         private void onEnd() {
-            if ("single".equals(this.playMode) && this.tracks.size() > 1) {
+            if ("single".equals(this.playMode)) {
                 startIndex(this.index);
             } else {
                 startIndex(nextIndex());
@@ -201,68 +309,53 @@ public final class ClientPlayback {
                 return;
             }
             this.index = Math.max(0, Math.min(newIndex, this.tracks.size() - 1));
-            this.generation++;
-            int token = this.generation;
-            closeClip();
+            stopSound();
             this.paused = false;
-            Path path = UsbLibrary.trackPath(this.tracks.get(this.index));
-            CompletableFuture.supplyAsync(() -> decode(path)).thenAccept(audio -> {
-                if (audio != null) {
-                    Minecraft.getInstance().execute(() -> startAudio(token, audio));
+            this.fallbackPaused = false;
+            int attempts = this.tracks.size();
+            while (attempts-- > 0) {
+                String name = this.tracks.get(this.index);
+                int slot = ClientSoundPack.slotOf(name);
+                if (slot < 0) {
+                    this.index = nextIndex();
+                    continue;
                 }
-            });
-        }
-
-        private void startAudio(int token, AudioData data) {
-            if (this.closed || token != this.generation || PLAYING.get(this.pos) != this) {
-                return;
-            }
-            try {
-                Clip newClip = AudioSystem.getClip();
-                newClip.open(data.format(), data.pcm(), 0, data.pcm().length);
-                newClip.start();
-                this.clip = newClip;
-                updateGain();
-            } catch (Throwable t) {
-                System.out.println("[ES] clip failed: " + t);
-            }
-        }
-
-        private boolean isFinished() {
-            Clip current = this.clip;
-            if (current == null || this.closed || this.paused) {
-                return false;
-            }
-            return !current.isRunning()
-                    && current.getMicrosecondPosition() >= current.getMicrosecondLength() - 10_000L;
-        }
-
-        private void updateGain() {
-            Clip current = this.clip;
-            if (current == null || !current.isOpen()) {
-                return;
-            }
-            try {
-                FloatControl control = (FloatControl) current.getControl(FloatControl.Type.MASTER_GAIN);
-                double volume = Math.max(0.0, 1.0 - distanceTo(this.pos) / Math.max(4, this.range));
-                if (volume <= 0.0) {
-                    control.setValue(control.getMinimum());
-                    return;
-                }
-                float db = (float) (20.0 * Math.log10(volume));
-                db = Math.max(control.getMinimum(), Math.min(control.getMaximum(), db));
-                control.setValue(db);
-            } catch (Throwable ignored) {
-            }
-        }
-
-        private void closeClip() {
-            Clip current = this.clip;
-            this.clip = null;
-            if (current != null) {
+                ResourceLocation location = ResourceLocation.fromNamespaceAndPath(StoneSpeaker.MODID,
+                        "imported/track_" + slot);
+                Sound sound = new Sound(location, ConstantFloat.of(1.0F), ConstantFloat.of(1.0F), 1,
+                        Sound.Type.FILE, true, false, ATTENUATION_DISTANCE);
+                TrackSoundInstance newInstance = new TrackSoundInstance(location, sound, this.pos,
+                        volume());
+                this.instance = newInstance;
+                double seconds = OggDuration.seconds(UsbLibrary.trackPath(name));
+                this.duration = seconds > 0 ? seconds : 180.0;
+                this.elapsed = 0.0;
                 try {
-                    current.stop();
-                    current.close();
+                    Minecraft.getInstance().getSoundManager().play(newInstance);
+                } catch (Throwable t) {
+                    System.out.println("[ES] sound play failed " + name + " : " + t);
+                }
+                return;
+            }
+        }
+
+        private void tick(boolean gamePaused) {
+            if (this.closed || this.instance == null || this.paused || gamePaused) {
+                return;
+            }
+            this.elapsed += 0.05;
+            if (this.elapsed >= this.duration) {
+                onEnd();
+            }
+        }
+
+        private void stopSound() {
+            TrackSoundInstance current = this.instance;
+            this.instance = null;
+            if (current != null) {
+                current.markStopped();
+                try {
+                    Minecraft.getInstance().getSoundManager().stop(current);
                 } catch (Throwable ignored) {
                 }
             }
@@ -270,35 +363,7 @@ public final class ClientPlayback {
 
         private void close() {
             this.closed = true;
-            closeClip();
-        }
-    }
-
-    private record AudioData(AudioFormat format, byte[] pcm) {
-    }
-
-    private static AudioData decode(Path path) {
-        try {
-            // 直接实例化 provider，避免依赖 ServiceLoader（MOD 类加载器下不一定能扫描到 SPI）
-            com.github.trilarion.spi.vorbis.sampled.file.VorbisAudioFileReader reader =
-                    new com.github.trilarion.spi.vorbis.sampled.file.VorbisAudioFileReader();
-            try (AudioInputStream encoded = reader.getAudioInputStream(path.toFile())) {
-                AudioFormat base = encoded.getFormat();
-                AudioFormat target = new AudioFormat(
-                        AudioFormat.Encoding.PCM_SIGNED,
-                        base.getSampleRate(), 16, base.getChannels(),
-                        base.getChannels() * 2, base.getSampleRate(), false);
-                com.github.trilarion.spi.vorbis.sampled.convert.VorbisFormatConversionProvider provider =
-                        new com.github.trilarion.spi.vorbis.sampled.convert.VorbisFormatConversionProvider();
-                try (AudioInputStream pcm = provider.getAudioInputStream(target, encoded)) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 20);
-                    pcm.transferTo(out);
-                    return new AudioData(target, out.toByteArray());
-                }
-            }
-        } catch (Throwable t) {
-            System.out.println("[ES] decode failed " + path + " : " + t);
-            return null;
+            stopSound();
         }
     }
 }

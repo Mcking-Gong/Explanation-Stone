@@ -420,13 +420,11 @@ public final class StoneSpeaker {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return;
             }
-            double cx = pos.getX() + 0.5;
-            double cy = pos.getY() + 0.5;
-            double cz = pos.getZ() + 0.5;
+            // 不再按距离筛选玩家：Sable 物理结构（Create: Aeronautics）上的方块坐标是局部坐标，
+            // 和服务端玩家的坐标不在同一空间，距离筛选会把结构上的讲解石漏掉。
+            // 衰减交给客户端声音引擎（LINEAR 衰减 + 传播距离）处理。
             for (ServerPlayer player : serverLevel.players()) {
-                if (player.distanceToSqr(cx, cy, cz) <= MUSIC_RANGE * MUSIC_RANGE) {
-                    PacketDistributor.sendToPlayer(player, payload);
-                }
+                PacketDistributor.sendToPlayer(player, payload);
             }
         }
 

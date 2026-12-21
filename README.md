@@ -10,7 +10,7 @@ NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘�
 
 ## 内容
 
-- **讲解石**：播放音乐的石头，使用音符盒、原石和红石粉合成
+- **讲解石**：播放音乐的石头，使用音符盒、原石和红石粉合成；声音走 Minecraft 原生音效引擎（唱片机同款 3D 衰减），兼容 Create: Aeronautics 物理结构
 - **U 盘**：铁锭 + 红石粉合成；右键空气编辑歌单（勾选、排序、播放模式、右键/红石模式），右键讲解石插入；曲库放 `config/explainationstone/music/*.ogg`
 - **颂美铃**：壁挂式音箱，功能与讲解石相同；铁锭 + 音符盒 + 红石粉合成
 - **原石铠**：圆石合成
@@ -28,7 +28,7 @@ NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘�
 ## 构建
 
 ```bash
-gradlew build      # 产物 build/libs/explainationstone-0.2.0.jar
+gradlew build      # 产物 build/libs/explainationstone-1.1.0.jar
 gradlew runClient  # 开发客户端
 ```
 
@@ -37,4 +37,4 @@ gradlew runClient  # 开发客户端
 ## 许可证
 
 MIT
-音频解码使用 [vorbis-support](https://github.com/Trilarion/vorbis-support)（LGPL-2.1，已打包进 jar）。
+音频由 Minecraft 自带的 Ogg Vorbis 声音引擎解码（OpenAL 3D 音效）。

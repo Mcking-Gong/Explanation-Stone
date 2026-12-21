@@ -23,5 +23,6 @@
   "screen.explainationstone.usb.mode.action.next": "Next",
   "screen.explainationstone.usb.mode.action.disabled": "Disabled",
   "screen.explainationstone.usb.range": "Range: %s",
-  "block.explainationstone.songmei_bell": "Praise Bell"
+  "block.explainationstone.songmei_bell": "Praise Bell",
+  "pack.explainationstone.music": "Explanation Stone Music"
 }

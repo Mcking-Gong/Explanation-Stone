@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import com.mcking.stonespeaker.client.ClientSoundPack;
 
 /** U 盘界面：勾选/排序曲目，设置播放模式、传播距离、右键/红石模式。 */
 public class UsbScreen extends Screen {
@@ -177,5 +179,9 @@ public class UsbScreen extends Screen {
         PacketDistributor.sendToServer(new SetPlaylistPayload(String.join("\n", playlist()),
                 this.playMode, this.actionMode, this.redstoneMode, this.range));
         super.onClose();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null) {
+            minecraft.execute(ClientSoundPack::syncAndReloadIfChanged);
+        }
     }
 }
