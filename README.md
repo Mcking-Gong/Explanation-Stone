@@ -1,10 +1,15 @@
+<div align="center">
+
+![header](/screenshots/header_small.png)
 # Explanation Stone（讲解石）
+#### [英文](/README.en.md)|中文
 ![Static Badge](https://img.shields.io/badge/Build-Passing-green?logo=github)
 ![Static Badge](https://img.shields.io/badge/License-MIT-blue)
 ![Static Badge](https://img.shields.io/badge/Minecraft-1.21.1-green)
 ![Static Badge](https://img.shields.io/badge/Neoforge-1.21.1%2B-orange)
 
 ![Explanation Stone](screenshots/items.png)
+</div>
 
 NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘，还有一套原石铠。
 
@@ -16,14 +21,15 @@ NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘�
 - **原石铠**：圆石合成
 
 
-|物品|配方|
-|-|-|
-|讲解石|![Recipie](/screenshots/speaker_recipie.png)|
-|U盘|![Recipie](/screenshots/usb_recipie.png)|
-|原石头盔|![Recipie](/screenshots/helmet_recipie.png)|
-|原石铠|![Recipie](/screenshots/chestplate_recipie.png)|
-|原石护腿|![Recipie](/screenshots/leggings_recipie.png)|
-|原石靴子|![Recipie](/screenshots/boots_recipie.png)|
+| 物品     | 配方                                             |
+|----------|--------------------------------------------------|
+| 讲解石   | ![Recipie](/screenshots/speaker_recipie.png)     |
+| 颂美铃   | ![Recipie](/screenshots/songmeibell_recipie.png) |
+| U盘      | ![Recipie](/screenshots/usb_recipie.png)         |
+| 原石头盔 | ![Recipie](/screenshots/helmet_recipie.png)      |
+| 原石铠   | ![Recipie](/screenshots/chestplate_recipie.png)  |
+| 原石护腿 | ![Recipie](/screenshots/leggings_recipie.png)    |
+| 原石靴子 | ![Recipie](/screenshots/boots_recipie.png)       |
 
 ## 构建
 
@@ -36,5 +42,5 @@ gradlew runClient  # 开发客户端
 
 ## 许可证
 
-MIT
+#### MIT
 音频由 Minecraft 自带的 Ogg Vorbis 声音引擎解码（OpenAL 3D 音效）。
