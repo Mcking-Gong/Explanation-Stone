@@ -38,4 +38,3 @@ gradlew runClient  # 开发客户端
 
 MIT
 音频由 Minecraft 自带的 Ogg Vorbis 声音引擎解码（OpenAL 3D 音效）。
-更新日志：[CHANGELOG.md](CHANGELOG.md)
