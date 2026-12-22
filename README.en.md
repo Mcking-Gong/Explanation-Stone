@@ -8,7 +8,7 @@
 ![Static Badge](https://img.shields.io/badge/Minecraft-1.21.1-green)
 ![Static Badge](https://img.shields.io/badge/Neoforge-1.21.1%2B-orange)
 
-![Explanation Stone](screenshots/items.png)
+![Explanation Stone](screenshots/itemsv2.png)
 </div>
 
 A NeoForge 1.21.1 mod: a stone that plays music, a USB drive that stores playlists, and a cobblestone armor set.

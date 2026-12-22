@@ -8,7 +8,7 @@
 ![Static Badge](https://img.shields.io/badge/Minecraft-1.21.1-green)
 ![Static Badge](https://img.shields.io/badge/Neoforge-1.21.1%2B-orange)
 
-![Explanation Stone](screenshots/items.png)
+![Explanation Stone](screenshots/itemsv2.png)
 </div>
 
 NeoForge 1.21.1 模组：一块会放音乐的石头，一个存歌单的 U 盘，还有一套原石铠。
